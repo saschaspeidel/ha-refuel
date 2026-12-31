@@ -21,12 +21,14 @@ from .coordinator import (
     RefuelCoordinator,
     get_charging_store,
     get_picture_store,
+    get_reminder_store,
     get_store,
 )
 from .export import async_setup_export
 from .linked_entities import async_check_linked_entities
 from .panel import async_register_panel, async_remove_panel, async_setup_panel
 from .refuelling import StationTracker
+from .reminders import async_track_reminders
 from .suggest import async_setup_suggest
 from .websocket import async_setup_websocket
 
@@ -69,6 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bo
             entry.async_on_unload(ChargeTracker(coordinator, vehicle).async_start())
     if coordinator.stations:
         entry.async_on_unload(StationTracker(coordinator).async_start())
+    entry.async_on_unload(async_track_reminders(coordinator))
     async_check_linked_entities(hass, entry)
     return True
 
@@ -89,6 +92,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> N
     await get_store(hass).async_remove()
     await get_picture_store(hass).async_remove()
     await get_charging_store(hass).async_remove()
+    await get_reminder_store(hass).async_remove()
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:

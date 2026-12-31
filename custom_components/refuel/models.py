@@ -6,8 +6,9 @@ Created: 2026-12-31
 
 from __future__ import annotations
 
+import calendar
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 import datetime as dt
 from enum import StrEnum
 from typing import Any, Self
@@ -50,6 +51,14 @@ class EntryType(StrEnum):
     ENERGY = "energy"
     CAR_WASH = "car_wash"
     TYRE_CHANGE = "tyre_change"
+
+
+class ReminderStatus(StrEnum):
+    """How close a reminder is."""
+
+    OK = "ok"
+    SOON = "soon"
+    DUE = "due"
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -261,3 +270,89 @@ class ChargeSession:
     def from_dict(cls, data: Mapping[str, Any]) -> Self:
         """Create a session from its stored representation."""
         return cls(**{**data, "start": dt.datetime.fromisoformat(data["start"])})
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class Reminder:
+    """Something that has to be done at a date or an odometer reading.
+
+    With both of them it is due at whatever comes first.
+    """
+
+    vehicle_id: str
+    name: str
+    due_date: dt.date | None = None
+    due_odometer: float | None = None
+    # When it is due again after it was done. Without them it is only due once.
+    interval_months: int | None = None
+    interval_distance: float | None = None
+    # How long before it is due it is announced.
+    notice_days: int = 0
+    notice_distance: float = 0
+    # IDs of the Home Assistant users who get a message.
+    recipients: tuple[str, ...] = ()
+    # The last status that the recipients were told about.
+    notified: ReminderStatus = ReminderStatus.OK
+    reminder_id: str = field(default_factory=ulid_now)
+
+    def get_status(self, today: dt.date, odometer: float | None) -> ReminderStatus:
+        """Return the status. An unknown odometer reading does not count."""
+        days = None if self.due_date is None else (self.due_date - today).days
+        distance = (
+            None
+            if self.due_odometer is None or odometer is None
+            else self.due_odometer - odometer
+        )
+        if (days is not None and days <= 0) or (distance is not None and distance <= 0):
+            return ReminderStatus.DUE
+        if (days is not None and days <= self.notice_days) or (
+            distance is not None and distance <= self.notice_distance
+        ):
+            return ReminderStatus.SOON
+        return ReminderStatus.OK
+
+    def get_next(self, today: dt.date, odometer: float | None) -> Self | None:
+        """Return the reminder for the next time after it was done today."""
+        due_date = due_odometer = None
+        if self.interval_months is not None:
+            due_date = _add_months(today, self.interval_months)
+        if self.interval_distance is not None:
+            if odometer is None:
+                odometer = self.due_odometer or 0
+            due_odometer = odometer + self.interval_distance
+        if due_date is None and due_odometer is None:
+            return None
+        return replace(
+            self,
+            due_date=due_date,
+            due_odometer=due_odometer,
+            notified=ReminderStatus.OK,
+        )
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON serialisable representation."""
+        return {
+            **asdict(self),
+            "due_date": self.due_date and self.due_date.isoformat(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
+        """Create a reminder from its stored representation."""
+        due_date = data["due_date"]
+        return cls(
+            **{
+                **data,
+                "due_date": due_date and dt.date.fromisoformat(due_date),
+                "recipients": tuple(data["recipients"]),
+                "notified": ReminderStatus(data["notified"]),
+            }
+        )
+
+
+def _add_months(day: dt.date, months: int) -> dt.date:
+    """Return the same day some months later, or the last day of a shorter month."""
+    years, month = divmod(day.month - 1 + months, 12)
+    year = day.year + years
+    last_day = calendar.monthrange(year, month + 1)[1]
+    return dt.date(year, month + 1, min(day.day, last_day))

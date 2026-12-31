@@ -36,6 +36,7 @@ import {
   findVehicleId,
 } from "../../custom_components/refuel/frontend/refuel-card.js";
 import { TRANSLATIONS, createTranslate } from "../../custom_components/refuel/frontend/strings.js";
+import { sortReminders } from "../../custom_components/refuel/frontend/reminders.js";
 
 const createMonth = (month, distance) => ({
   month,
@@ -397,4 +398,24 @@ test("the card finds its vehicle and describes the last entry", () => {
   assert.deepEqual(describe(charge), ["01.05.2026", "40,00 kWh · 15,20 €"]);
   assert.deepEqual(describe(wash, charge), ["02.05.2026", "Autowäsche · 12,00 €"]);
   assert.deepEqual(describe(), ["Es gibt noch keine Einträge."]);
+});
+
+test("urgent reminders come first", () => {
+  const create = (name, status, due_date, due_odometer = null) => ({
+    name,
+    status,
+    due_date,
+    due_odometer,
+  });
+  const sorted = sortReminders([
+    create("far", "ok", null, 9000),
+    create("later", "ok", "2027-01-01"),
+    create("near", "ok", null, 5000),
+    create("soon", "soon", "2026-06-01"),
+    create("due", "due", "2026-07-01"),
+  ]);
+  assert.deepEqual(
+    sorted.map(({ name }) => name),
+    ["due", "soon", "later", "near", "far"],
+  );
 });

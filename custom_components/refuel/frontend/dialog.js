@@ -94,6 +94,32 @@ export function createSegments(name, options, selected, onchange) {
   );
 }
 
+/** Create a button that has to be pressed twice. */
+export function createConfirmButton(label, question, onconfirm, className = "danger") {
+  let isArmed = false;
+  const button = h(
+    "button",
+    {
+      type: "button",
+      class: className,
+      onclick: () => {
+        if (isArmed) {
+          onconfirm();
+          return;
+        }
+        isArmed = true;
+        button.textContent = question;
+      },
+      onblur: () => {
+        isArmed = false;
+        button.textContent = label;
+      },
+    },
+    label,
+  );
+  return button;
+}
+
 /** Return a readable text for an error of a websocket command or a request. */
 export function describeError(error, t) {
   if (error?.code === "not_loaded") {

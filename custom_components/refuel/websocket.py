@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from base64 import b64decode
 import binascii
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from hashlib import sha256
 from typing import Any
 
@@ -18,10 +18,12 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_UPDATED
 from .coordinator import RefuelCoordinator, async_get_coordinator
-from .models import EntryType, LogEntry, Vehicle
+from .models import EntryType, LogEntry, Reminder, Vehicle
+from .reminders import async_find_phones
 from .sensor import ENERGY_UNITS
 from .statistics import VehicleStatistics, calculate_history
 
@@ -83,6 +85,43 @@ ENTRY_SCHEMA = probatio.Any(
 )
 
 
+def _validate_due(value: dict[str, Any]) -> dict[str, Any]:
+    """Validate that a reminder can become due."""
+    if value["due_date"] is None and value["due_odometer"] is None:
+        raise probatio.Invalid("Either a date or an odometer reading is needed")
+    return value
+
+
+REMINDER_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            probatio.Required("vehicle_id"): str,
+            probatio.Required("name"): probatio.All(
+                str, probatio.Strip, probatio.Length(min=1)
+            ),
+            probatio.Optional("due_date", default=None): probatio.Any(None, cv.date),
+            probatio.Optional("due_odometer", default=None): probatio.Any(
+                None, _NOT_NEGATIVE
+            ),
+            probatio.Optional("interval_months", default=None): probatio.Any(
+                None, probatio.All(int, probatio.Range(1, 1200))
+            ),
+            probatio.Optional("interval_distance", default=None): probatio.Any(
+                None, probatio.All(probatio.Coerce(float), probatio.Range(min=1))
+            ),
+            probatio.Optional("notice_days", default=0): probatio.All(
+                int, probatio.Range(min=0)
+            ),
+            probatio.Optional("notice_distance", default=0): _NOT_NEGATIVE,
+            probatio.Optional("recipients", default=list): probatio.All(
+                [str], probatio.Coerce(tuple)
+            ),
+        }
+    ),
+    _validate_due,
+)
+
+
 @callback
 def async_setup_websocket(hass: HomeAssistant) -> None:
     """Register the commands."""
@@ -91,6 +130,10 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_assign_place)
     websocket_api.async_register_command(hass, ws_delete_entry)
     websocket_api.async_register_command(hass, ws_dismiss_suggestion)
+    websocket_api.async_register_command(hass, ws_list_recipients)
+    websocket_api.async_register_command(hass, ws_save_reminder)
+    websocket_api.async_register_command(hass, ws_complete_reminder)
+    websocket_api.async_register_command(hass, ws_delete_reminder)
     websocket_api.async_register_command(hass, ws_get_picture)
     websocket_api.async_register_command(hass, ws_set_picture)
 
@@ -221,6 +264,110 @@ async def ws_dismiss_suggestion(
 
 
 @websocket_api.websocket_command(
+    {probatio.Required("type"): f"{DOMAIN}/reminder/recipients"}
+)
+@websocket_api.async_response
+async def ws_list_recipients(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return who can get reminders, and who has the app that is needed for it."""
+    connection.send_result(
+        msg["id"],
+        [
+            {
+                "user_id": user.id,
+                "name": user.name or user.id,
+                "has_phone": bool(async_find_phones(hass, [user.id])),
+            }
+            for user in await hass.auth.async_get_users()
+            if user.is_active and not user.system_generated
+        ],
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/reminder/save",
+        # Without an ID the reminder is added.
+        probatio.Optional("reminder_id"): str,
+        probatio.Required("reminder"): REMINDER_SCHEMA,
+    }
+)
+@websocket_api.async_response
+async def ws_save_reminder(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Add or change a reminder."""
+    if (coordinator := _get_coordinator(hass, connection, msg)) is None:
+        return
+    values = msg["reminder"]
+    if not _check_vehicle_exists(coordinator, connection, msg, values["vehicle_id"]):
+        return
+    if (reminder_id := msg.get("reminder_id")) is None:
+        reminder = Reminder(**values)
+    else:
+        previous = _find_reminder(coordinator, connection, msg)
+        if previous is None:
+            return
+        reminder = Reminder(**values, reminder_id=reminder_id)
+        due_keys = ("due_date", "due_odometer", "notice_days", "notice_distance")
+        if all(getattr(previous, key) == getattr(reminder, key) for key in due_keys):
+            # Otherwise the recipients would get the same message again.
+            reminder = replace(reminder, notified=previous.notified)
+    await coordinator.async_save_reminder(reminder)
+    connection.send_result(msg["id"], {"reminder_id": reminder.reminder_id})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/reminder/complete",
+        probatio.Required("reminder_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_complete_reminder(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Move a reminder to the next time, or delete it if there is none."""
+    if (coordinator := _get_coordinator(hass, connection, msg)) is None or (
+        reminder := _find_reminder(coordinator, connection, msg)
+    ) is None:
+        return
+    following = reminder.get_next(
+        dt_util.now().date(), coordinator.async_get_odometer(reminder.vehicle_id)
+    )
+    if following is None:
+        await coordinator.async_delete_reminder(reminder.reminder_id)
+    else:
+        await coordinator.async_save_reminder(following)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/reminder/delete",
+        probatio.Required("reminder_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_delete_reminder(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Delete a reminder. It is fine if somebody else was faster."""
+    if (coordinator := _get_coordinator(hass, connection, msg)) is not None:
+        await coordinator.async_delete_reminder(msg["reminder_id"])
+        connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
     {
         probatio.Required("type"): f"{DOMAIN}/picture/get",
         probatio.Required("vehicle_id"): str,
@@ -302,6 +449,20 @@ def _check_entry_exists(
     return False
 
 
+@callback
+def _find_reminder(
+    coordinator: RefuelCoordinator,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> Reminder | None:
+    """Return the reminder of the message, or send an error if there is none."""
+    for reminder in coordinator.reminders:
+        if reminder.reminder_id == msg["reminder_id"]:
+            return reminder
+    connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown reminder")
+    return None
+
+
 def _describe_vehicles(
     coordinator: RefuelCoordinator, user_id: str
 ) -> list[dict[str, Any]]:
@@ -319,10 +480,25 @@ def _describe_vehicles(
                 )
                 if suggestion.vehicle_id == vehicle_id
             ],
+            "current_odometer": coordinator.async_get_odometer(vehicle_id),
+            "reminders": _describe_reminders(coordinator, vehicle_id),
             "is_own": user_id in vehicle.users,
             "picture_hash": _hash_picture(coordinator.pictures.get(vehicle_id)),
         }
         for vehicle_id, vehicle in coordinator.vehicles.items()
+    ]
+
+
+def _describe_reminders(
+    coordinator: RefuelCoordinator, vehicle_id: str
+) -> list[dict[str, Any]]:
+    """Return the reminders of a vehicle with their current status."""
+    today = dt_util.now().date()
+    odometer = coordinator.async_get_odometer(vehicle_id)
+    return [
+        {**reminder.as_dict(), "status": reminder.get_status(today, odometer)}
+        for reminder in coordinator.reminders
+        if reminder.vehicle_id == vehicle_id
     ]
 
 

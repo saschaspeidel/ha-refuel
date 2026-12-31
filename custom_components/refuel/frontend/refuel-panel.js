@@ -15,6 +15,7 @@ import { openPictureDialog } from "./picture-dialog.js";
 import { Formatter } from "./format.js";
 import { subscribeLog } from "./log-subscription.js";
 import { chooseFuel, loadHistory, renderPrices } from "./prices.js";
+import { openReminderDialog, renderReminders } from "./reminders.js";
 import { createTranslate } from "./strings.js";
 import { STYLES } from "./styles.js";
 import {
@@ -191,6 +192,10 @@ class RefuelPanel extends HTMLElement {
       confirmSuggestion: (vehicle, suggestion) =>
         openEntryDialog(context, vehicle, null, suggestion),
       editVehicle: (vehicleId) => openVehicleDialog(context, vehicleId),
+      editReminder: (vehicle, reminder) =>
+        openReminderDialog(context, vehicle, reminder).catch((error) =>
+          this.#showError(error, t),
+        ),
       editStation: (stationId) => openStationDialog(context, stationId),
       editPicture: (vehicle) => openPictureDialog(context, vehicle),
       importFile: () => openImportDialog(context),
@@ -237,14 +242,19 @@ class RefuelPanel extends HTMLElement {
       link.click();
       link.remove();
     } catch (error) {
-      this.dispatchEvent(
-        new CustomEvent("hass-notification", {
-          detail: { message: describeError(error, t) },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      this.#showError(error, t);
     }
+  }
+
+  /** Let Home Assistant show an error at the bottom of the page. */
+  #showError(error, t) {
+    this.dispatchEvent(
+      new CustomEvent("hass-notification", {
+        detail: { message: describeError(error, t) },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   #render() {
@@ -271,9 +281,11 @@ class RefuelPanel extends HTMLElement {
       const base = `/vehicle/${vehicleId}`;
       title = vehicle?.name ?? "Refuel";
       const isEvaluation = tab === "evaluation";
+      const isReminders = tab === "reminders";
       tabs = vehicle && [
-        [base, t("entries"), !isEvaluation],
+        [base, t("entries"), !isEvaluation && !isReminders],
         [`${base}/evaluation`, t("evaluation"), isEvaluation],
+        [`${base}/reminders`, t("reminders"), isReminders],
       ];
       if (vehicle) {
         actions = [
@@ -285,6 +297,11 @@ class RefuelPanel extends HTMLElement {
         ];
         if (isEvaluation) {
           content = renderEvaluation(context, vehicle);
+        } else if (isReminders) {
+          content = renderReminders(context, vehicle);
+          button = iconButton("plus", t("add_reminder"), () => context.editReminder(vehicle), {
+            class: "icon-button filled floating",
+          });
         } else {
           content = renderEntries(context, vehicle);
           button = iconButton("plus", t("add_entry"), () => context.editEntry(vehicle), {

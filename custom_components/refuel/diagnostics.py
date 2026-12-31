@@ -52,6 +52,9 @@ async def async_get_config_entry_diagnostics(
                 "suggestions": sum(
                     item.vehicle_id == vehicle_id for item in coordinator.suggestions
                 ),
+                "reminders": sum(
+                    item.vehicle_id == vehicle_id for item in coordinator.reminders
+                ),
                 "is_charging": vehicle_id in coordinator.sessions,
             }
             for vehicle_id in coordinator.vehicles

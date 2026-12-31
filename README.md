@@ -18,6 +18,7 @@ Everything is stored locally in Home Assistant and is part of its backups.
 - Import of the German CSV export of the iOS app GasManager
 - Suggestions for charges of electric cars, which you only have to confirm
 - Suggestions for refuelling when you stop at one of your filling stations
+- Reminders for tyre change, inspection or service, sent to the phones you choose
 - Export and import of the complete log as CSV
 - Consumption that also works for partial fills, if the level is known
 - German and English
@@ -68,7 +69,7 @@ the car. No other device or account is needed.
   stations](#suggestions-for-refuelling) and shows the cheapest price of the last seven
   days, and at what time it was usually lowest.
 
-Every user of Home Assistant can see and change the log. Only administrators can add
+Every user of Home Assistant can see and change the log and the reminders. Only administrators can add
 or change vehicles, pictures and import files. If a user should not see the page, hide it in
 their sidebar; this does not restrict access.
 
@@ -217,6 +218,29 @@ suggestion**, which works like the one [for charges](#automations).
 Phones sometimes report late in the background. On iPhones the app needs the permission
 to always use the precise location.
 
+## Reminders
+
+Open a vehicle and choose **Reminders** to add what has to be done, for example the next
+tyre change, inspection or service.
+
+| Setting | Meaning |
+| --- | --- |
+| Due on, Or at | A date, an odometer reading or both. Then whatever comes first counts |
+| Repeat every | Optional. Months, kilometres or both, counted from when it was done |
+| Remind before | How many days or kilometres earlier it is announced |
+| Who gets a message | One or more users of Home Assistant |
+
+Every recipient gets a message when the reminder is near and another one when it is due.
+Refuel checks this every day at 9 am. The message goes to all phones on which the
+recipient is signed in to the Home Assistant app, and opens the reminders when tapped.
+Users without the app still see what is due on the Refuel page.
+
+The odometer reading is the highest one in the log, or that of the odometer entity if
+the car has one and it is higher.
+
+Press **Done** in the reminder when it is done. It then moves to the next time, or
+disappears if it does not repeat. The reminders of archived vehicles are not sent.
+
 ## Import
 
 Choose **Import** on the Refuel page, or **Configure** on the page of the integration.
@@ -233,8 +257,8 @@ Choose **Import** on the Refuel page, or **Configure** on the page of the integr
 
 Use the export button of a vehicle, or **Export all** in the list of vehicles.
 The file contains all entries and vehicle details, and Refuel imports it again without
-loss. Pictures, users, linked entities, prices at zones, filling stations and open
-suggestions are not part of it.
+loss. Pictures, users, linked entities, prices at zones, filling stations,
+reminders and open suggestions are not part of it.
 
 For automations there is the action `refuel.export_log`. It returns `file_name`
 and `content`.
@@ -296,6 +320,8 @@ it and for the charge before. The chart shows averages over at least 1,000 km.
   charging state changes. Some cars report the end of a charge hours later.
 - **No suggestions for refuelling:** Check that the vehicle is assigned to a user, that
   this user is linked to a person, and that the person enters the zone in the history.
+- **No message for a reminder:** In the reminder, check that the recipient has the app
+  that gets messages, and allow notifications in the app on the phone.
 - **The page looks like the old version after an update:** Restart Home Assistant, then
   reload the page or close and reopen the app.
 
