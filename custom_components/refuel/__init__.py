@@ -1,0 +1,81 @@
+"""The Refuel integration: a fuel and charging log for vehicles.
+
+Author: Sascha Speidel
+Created: 2026-12-31
+"""
+
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    entity_registry as er,
+)
+from homeassistant.helpers.typing import ConfigType
+
+from .const import DOMAIN
+from .coordinator import RefuelConfigEntry, RefuelCoordinator, get_store
+from .export import async_setup_export
+
+PLATFORMS = [Platform.SENSOR]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up what does not depend on the config entry."""
+    async_setup_export(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bool:
+    """Set up Refuel from a config entry."""
+    coordinator = RefuelCoordinator(hass, entry)
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+    # Only from here on, because the listener writes the log that was just loaded.
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+
+    _async_update_devices(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:
+    """Delete the log together with the config entry."""
+    await get_store(hass).async_remove()
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:
+    """Apply added, changed and removed vehicles."""
+    await entry.runtime_data.async_purge_removed_vehicles()
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+@callback
+def _async_update_devices(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:
+    """Create a device per vehicle and remove the sensors of archived vehicles.
+
+    An archived vehicle keeps its device, so that it can still be exported.
+    """
+    device_registry = dr.async_get(hass)
+    entity_registry = er.async_get(hass)
+    for vehicle in entry.runtime_data.vehicles.values():
+        device_registry.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            config_subentry_id=vehicle.vehicle_id,
+            identifiers={(DOMAIN, vehicle.vehicle_id)},
+            name=vehicle.name,
+        )
+    archived = {
+        vehicle.vehicle_id
+        for vehicle in entry.runtime_data.vehicles.values()
+        if vehicle.archived
+    }
+    for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
+        if entity.config_subentry_id in archived:
+            entity_registry.async_remove(entity.entity_id)

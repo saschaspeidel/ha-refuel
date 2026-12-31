@@ -1,0 +1,208 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Refuel",
+        "description": "How do you want to start?",
+        "menu_options": {
+          "start_import": "Import existing data",
+          "start_empty": "Start with an empty log"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "vehicle": {
+      "entry_type": "Vehicle",
+      "initiate_flow": {
+        "user": "Add vehicle",
+        "reconfigure": "Change vehicle"
+      },
+      "step": {
+        "user": {
+          "title": "Add vehicle",
+          "data": {
+            "name": "Name",
+            "license_plate": "License plate",
+            "energy_type": "Energy type",
+            "capacity": "Tank or battery size",
+            "archived": "Archived",
+            "initial_odometer": "Odometer at the start"
+          },
+          "data_description": {
+            "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
+            "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
+            "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry."
+          }
+        },
+        "reconfigure": {
+          "title": "Change vehicle",
+          "data": {
+            "name": "Name",
+            "license_plate": "License plate",
+            "energy_type": "Energy type",
+            "capacity": "Tank or battery size",
+            "archived": "Archived",
+            "initial_odometer": "Odometer at the start"
+          },
+          "data_description": {
+            "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
+            "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
+            "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a name.",
+        "energy_type_required": "Choose an energy type."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Import or export",
+        "menu_options": {
+          "import_file": "Import a file",
+          "export": "Export the log"
+        }
+      },
+      "export": {
+        "title": "Export the log",
+        "description": "The file contains all entries and details of the vehicles. Refuel can import it again completely.",
+        "data": {
+          "vehicles": "Vehicles"
+        }
+      },
+      "import_file": {
+        "title": "Import a file",
+        "description": "Supported are the German CSV export of the GasManager app and exports of Refuel itself. Entries that already exist are skipped, so you can import again at any time.",
+        "data": {
+          "file": "CSV file"
+        }
+      },
+      "vehicles": {
+        "title": "Choose vehicles",
+        "description": "Which vehicles do you want to import? The number of entries is in parentheses.",
+        "data": {
+          "vehicles": "Vehicles"
+        }
+      },
+      "target": {
+        "title": "Assign vehicle",
+        "description": "Where do the {count} entries of **{vehicle}** belong?",
+        "data": {
+          "target": "Vehicle"
+        }
+      },
+      "new_vehicle": {
+        "title": "New vehicle",
+        "description": "**{vehicle}**: {count} entries. The file does not say what the vehicle runs on, so please choose it here.",
+        "data": {
+          "name": "Name",
+          "license_plate": "License plate",
+          "energy_type": "Energy type",
+          "capacity": "Tank or battery size",
+          "archived": "Archived"
+        },
+        "data_description": {
+          "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
+          "archived": "For sold vehicles. Keeps the log, but removes the sensors."
+        }
+      },
+      "confirm": {
+        "title": "Start import",
+        "description": "- New entries: {new}\n- Already there, will be skipped: {known}\n- Other categories, will be skipped: {unsupported}\n\nTotals of the chosen vehicles in the file: {cost} {currency} and {distance} km. Compare them with your app before you continue."
+      }
+    },
+    "error": {
+      "invalid_row": "Line {line} of the file cannot be read.",
+      "name_required": "Enter a name.",
+      "no_entries": "The file contains no vehicles.",
+      "no_vehicle_selected": "Choose at least one vehicle.",
+      "unsupported_file": "This is neither a German CSV export of GasManager nor an export of Refuel.",
+      "energy_type_required": "Choose an energy type."
+    },
+    "abort": {
+      "not_loaded": "Refuel is not running. Check the integration and try again.",
+      "export_ready": "Your export is ready: {link}\n\nThe link is valid for 15 minutes."
+    }
+  },
+  "selector": {
+    "energy_type": {
+      "options": {
+        "petrol": "Petrol",
+        "diesel": "Diesel",
+        "lpg": "LPG",
+        "cng": "CNG",
+        "hydrogen": "Hydrogen",
+        "electricity": "Electricity"
+      }
+    },
+    "target": {
+      "options": {
+        "new": "Create a new vehicle"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "average_consumption": {
+        "name": "Average consumption"
+      },
+      "car_wash_cost": {
+        "name": "Car wash costs"
+      },
+      "cost_per_km": {
+        "name": "Energy costs per km"
+      },
+      "distance": {
+        "name": "Distance driven"
+      },
+      "energy_cost": {
+        "name": "Energy costs"
+      },
+      "last_consumption": {
+        "name": "Last consumption"
+      },
+      "last_fill": {
+        "name": "Last fill"
+      },
+      "last_price": {
+        "name": "Last price"
+      },
+      "odometer": {
+        "name": "Odometer"
+      },
+      "quantity": {
+        "name": "Total filled"
+      },
+      "recent_consumption": {
+        "name": "Recent consumption"
+      },
+      "tyre_change_cost": {
+        "name": "Tyre change costs"
+      }
+    }
+  },
+  "services": {
+    "export_log": {
+      "name": "Export log",
+      "description": "Returns the log as CSV, which Refuel can import again.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicles",
+          "description": "Vehicles to export. Leave it empty to export all."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Refuel is not loaded."
+    },
+    "unknown_vehicle": {
+      "message": "The device {device_id} is not a vehicle of Refuel."
+    }
+  }
+}

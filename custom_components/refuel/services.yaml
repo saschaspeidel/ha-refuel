@@ -1,0 +1,9 @@
+export_log:
+  fields:
+    device_id:
+      required: false
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: refuel

@@ -1,0 +1,6 @@
+# Home Assistant 2026.10.4, the oldest supported release
+pytest-homeassistant-custom-component==0.13.375
+# As pinned by Home Assistant 2026.10.4. Newer releases break the test package.
+habluetooth==7.1.2
+mypy==2.5.0
+ruff==0.17.8

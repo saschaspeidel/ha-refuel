@@ -1,1 +1,119 @@
-# ha-refuel
+# Refuel
+
+A fuel and charging log for Home Assistant. It keeps the refuelling and charging
+history of all your vehicles and turns it into sensors for consumption and costs.
+Everything is stored locally in Home Assistant and is part of its backups.
+
+> [!NOTE]
+> Refuel is in development. You can import, export and evaluate a log. Adding
+> single entries follows with a page of its own.
+
+## Features
+
+- Any number of vehicles with petrol, diesel, LPG, CNG, hydrogen or electricity
+- Import of the German CSV export of the iOS app GasManager
+- Export and import of the complete log as CSV
+- Consumption that also works for partial fills, if the level is known
+- German and English
+
+## Requirements
+
+Home Assistant 2026.10 or newer.
+
+## Installation
+
+1. Copy `custom_components/refuel` to the `custom_components` folder of your
+   Home Assistant configuration.
+2. Restart Home Assistant.
+3. Go to **Settings > Devices & services > Add integration** and choose
+   **Refuel**. You can import existing data right away or start with an empty log.
+
+## Vehicles
+
+Use **Add vehicle** on the page of the integration. The gear next to a vehicle
+changes it.
+
+| Setting | Meaning |
+| --- | --- |
+| Name | Name of the device in Home Assistant |
+| License plate | Optional, shown behind the name in the list |
+| Energy type | Decides on the units: L, kg (CNG, hydrogen) or kWh |
+| Tank or battery size | Optional. Needed to use levels other than 100 % |
+| Odometer at the start | Optional. Reading before the first entry. If it is empty, distance and costs per km count from the first entry |
+| Archived | For sold vehicles. Keeps the log and removes the sensors |
+
+Deleting a vehicle also deletes its log. Export it first if you may need it again.
+
+## Import
+
+Open **Configure** on the page of the integration and choose **Import a file**.
+
+- You choose which vehicles to import and assign them to new or existing ones.
+  The next import recognises them.
+- Entries with the same vehicle, date, odometer and type exist only once, so you
+  can import a newer export at any time.
+- GasManager writes kWh for every vehicle, so you choose the energy type yourself.
+- Before anything is saved you see the totals, to compare them with your app.
+
+## Export
+
+Open **Configure** and choose **Export the log**, for all or for some vehicles.
+The file contains all entries and vehicle details. Refuel imports it again
+without loss.
+
+For automations there is the action `refuel.export_log`. It returns `file_name`
+and `content`. Without `device_id` it exports all vehicles.
+
+```yaml
+action: refuel.export_log
+data:
+  device_id: YOUR_DEVICE_ID
+response_variable: export
+```
+
+## Sensors
+
+| Sensor | Meaning |
+| --- | --- |
+| Odometer | Reading of the last fill |
+| Distance driven | Distance covered by the log |
+| Total filled | Total quantity in L, kg or kWh |
+| Energy costs | Total costs of all fills |
+| Energy costs per km | Energy costs divided by the distance |
+| Car wash costs, Tyre change costs | Totals, not part of the costs per km |
+| Last price, Last fill | Unit price and date of the last fill |
+| Average consumption | Over the whole log |
+| Recent consumption | Over at least the last 1,000 km |
+| Last consumption | Since the previous fill with a known level. Disabled by default for electric cars |
+
+### How the consumption is calculated
+
+The consumption needs two points at which the energy on board is known. A full
+tank is one. If the size of the tank or battery is set, any fill with a known level
+is one too. What was filled in between, corrected by the difference of the levels,
+is divided by the distance.
+
+The consumption of a single charge is misleading if the car was not really charged
+to 100 % but is marked as full. Over longer distances this evens out.
+
+## Limitations
+
+- Distances are entered in kilometres.
+- Costs use the currency set in Home Assistant and are not converted.
+- Consumption includes charging losses if you enter what the charger measured.
+
+## Removal
+
+Delete the integration under **Settings > Devices & services**. This also deletes
+the log. Then remove the folder `custom_components/refuel` and restart.
+
+## Development
+
+```sh
+pip install -r requirements_test.txt
+ruff format . && ruff check . && mypy custom_components/refuel && pytest
+```
+
+## License
+
+[MIT](LICENSE)

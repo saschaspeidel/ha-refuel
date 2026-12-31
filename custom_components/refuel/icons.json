@@ -1,0 +1,47 @@
+{
+  "entity": {
+    "sensor": {
+      "average_consumption": {
+        "default": "mdi:chart-line"
+      },
+      "car_wash_cost": {
+        "default": "mdi:car-wash"
+      },
+      "cost_per_km": {
+        "default": "mdi:map-marker-distance"
+      },
+      "distance": {
+        "default": "mdi:road-variant"
+      },
+      "energy_cost": {
+        "default": "mdi:cash-multiple"
+      },
+      "last_consumption": {
+        "default": "mdi:gauge"
+      },
+      "last_fill": {
+        "default": "mdi:calendar-check"
+      },
+      "last_price": {
+        "default": "mdi:tag-outline"
+      },
+      "odometer": {
+        "default": "mdi:counter"
+      },
+      "quantity": {
+        "default": "mdi:gas-station"
+      },
+      "recent_consumption": {
+        "default": "mdi:chart-timeline-variant"
+      },
+      "tyre_change_cost": {
+        "default": "mdi:tire"
+      }
+    }
+  },
+  "services": {
+    "export_log": {
+      "service": "mdi:file-export-outline"
+    }
+  }
+}
