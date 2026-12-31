@@ -7,7 +7,7 @@ Created: 2026-12-31
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import datetime as dt
 from enum import StrEnum
 from typing import Any, Self
@@ -19,10 +19,14 @@ from homeassistant.util.ulid import ulid_now
 from .const import (
     CONF_ARCHIVED,
     CONF_CAPACITY,
+    CONF_CHARGING_ENTITY,
     CONF_ENERGY_TYPE,
     CONF_IMPORT_NAME,
     CONF_INITIAL_ODOMETER,
+    CONF_LEVEL_ENTITY,
     CONF_LICENSE_PLATE,
+    CONF_LOCATION_ENTITY,
+    CONF_ODOMETER_ENTITY,
 )
 
 
@@ -60,6 +64,16 @@ class Vehicle:
     # Name of the vehicle in imported files, used to recognise it next time.
     import_name: str | None = None
     archived: bool = False
+    # Entities of the car, used to notice when it was charged.
+    charging_entity: str | None = None
+    level_entity: str | None = None
+    odometer_entity: str | None = None
+    location_entity: str | None = None
+
+    @property
+    def can_charge(self) -> bool:
+        """Return if charges can be suggested for this vehicle."""
+        return self.energy_type is EnergyType.ELECTRICITY and not self.archived
 
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> Self:
@@ -74,6 +88,10 @@ class Vehicle:
             initial_odometer=data.get(CONF_INITIAL_ODOMETER),
             import_name=data.get(CONF_IMPORT_NAME),
             archived=data.get(CONF_ARCHIVED, False),
+            charging_entity=data.get(CONF_CHARGING_ENTITY),
+            level_entity=data.get(CONF_LEVEL_ENTITY),
+            odometer_entity=data.get(CONF_ODOMETER_ENTITY),
+            location_entity=data.get(CONF_LOCATION_ENTITY),
         )
 
 
@@ -141,3 +159,62 @@ class LogEntry:
                 "date": dt.date.fromisoformat(data["date"]),
             }
         )
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class ChargeSuggestion:
+    """A charge that is not in the log before a person has confirmed it."""
+
+    vehicle_id: str
+    start: dt.datetime
+    end: dt.datetime
+    odometer: float | None = None
+    quantity: float | None = None
+    # True if the quantity was calculated from the battery level.
+    is_estimated: bool = False
+    unit_price: float | None = None
+    level_before: float | None = None
+    level_after: float | None = None
+    comment: str | None = None
+    suggestion_id: str = field(default_factory=ulid_now)
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON serialisable representation."""
+        return {
+            **asdict(self),
+            "start": self.start.isoformat(),
+            "end": self.end.isoformat(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
+        """Create a suggestion from its stored representation."""
+        return cls(
+            **{
+                **data,
+                "start": dt.datetime.fromisoformat(data["start"]),
+                "end": dt.datetime.fromisoformat(data["end"]),
+            }
+        )
+
+
+@dataclass(kw_only=True, slots=True)
+class ChargeSession:
+    """A charge that is still running, or has just ended."""
+
+    start: dt.datetime
+    level_before: float | None = None
+    # The highest level so far, None before the level has risen.
+    level_after: float | None = None
+    # Odometer and price where the car was when the level rose last.
+    odometer: float | None = None
+    unit_price: float | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON serialisable representation."""
+        return {**asdict(self), "start": self.start.isoformat()}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
+        """Create a session from its stored representation."""
+        return cls(**{**data, "start": dt.datetime.fromisoformat(data["start"])})

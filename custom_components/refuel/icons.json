@@ -1,5 +1,10 @@
 {
   "entity": {
+    "event": {
+      "charge_suggestion": {
+        "default": "mdi:ev-station"
+      }
+    },
     "sensor": {
       "average_consumption": {
         "default": "mdi:chart-line"
@@ -42,6 +47,9 @@
   "services": {
     "export_log": {
       "service": "mdi:file-export-outline"
+    },
+    "suggest_charge": {
+      "service": "mdi:ev-station"
     }
   }
 }

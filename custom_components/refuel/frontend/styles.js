@@ -146,6 +146,7 @@ footer .danger { color: var(--error-color); margin-right: auto; }
 .entry ha-icon { color: var(--secondary-text-color); }
 .main, .side { display: grid; }
 .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.call { color: var(--primary-color); font-weight: 500; }
 .side { justify-items: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Figures */
@@ -243,7 +244,7 @@ input[type="text"], input[type="date"], select {
 .period select { flex: 1; max-width: 240px; }
 select { -webkit-appearance: auto; appearance: auto; }
 option { color: var(--primary-text-color); background: var(--card-background-color); }
-[aria-invalid="true"] { border-color: var(--error-color) !important; }
+[aria-invalid="true"], [aria-invalid="true"] input { border-color: var(--error-color) !important; }
 input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; margin: 0; accent-color: var(--primary-color); }
 .segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; background: var(--secondary-background-color); border-radius: 12px; }
 .segments label { position: relative; }

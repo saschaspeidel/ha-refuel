@@ -23,13 +23,16 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import RefuelCoordinator, async_get_coordinator
+from .coordinator import (
+    RefuelCoordinator,
+    async_get_coordinator,
+    async_require_coordinator,
+)
 from .refuel_csv import write_csv
 
 SERVICE_EXPORT_LOG = "export_log"
@@ -86,25 +89,13 @@ def _create_csv(
 async def _async_export_log(call: ServiceCall) -> ServiceResponse:
     """Return the log of the chosen vehicles, or of all."""
     hass = call.hass
-    if (coordinator := async_get_coordinator(hass)) is None:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="not_loaded"
-        )
-
+    coordinator = async_require_coordinator(hass)
     vehicle_ids = list(coordinator.vehicles)
     if device_ids := call.data.get(ATTR_DEVICE_ID):
-        device_registry = dr.async_get(hass)
-        vehicle_ids = []
-        for device_id in dict.fromkeys(device_ids):
-            device = device_registry.async_get(device_id)
-            vehicle_id = device.config_subentry_id if device else None
-            if vehicle_id is None or vehicle_id not in coordinator.vehicles:
-                raise ServiceValidationError(
-                    translation_domain=DOMAIN,
-                    translation_key="unknown_vehicle",
-                    translation_placeholders={"device_id": device_id},
-                )
-            vehicle_ids.append(vehicle_id)
+        vehicle_ids = [
+            coordinator.async_get_vehicle_id(device_id)
+            for device_id in dict.fromkeys(device_ids)
+        ]
     return {
         "file_name": create_file_name(),
         "content": _create_csv(hass, coordinator, vehicle_ids),

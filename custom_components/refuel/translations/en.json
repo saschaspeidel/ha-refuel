@@ -50,11 +50,54 @@
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
             "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry."
           }
+        },
+        "charging": {
+          "title": "Suggest charges",
+          "description": "Optional. Choose the entities of the car from its own integration. When a charge ends, Refuel suggests an entry that you confirm. Without the charging state there are no suggestions.",
+          "data": {
+            "charging_entity": "Charging state",
+            "level_entity": "Battery level",
+            "odometer_entity": "Odometer",
+            "location_entity": "Location"
+          },
+          "data_description": {
+            "charging_entity": "Sensor that says charging or binary sensor that is on while the car is charging.",
+            "level_entity": "Needed to estimate the energy. The battery size must be set as well.",
+            "location_entity": "Fills in the price that is stored for a zone."
+          }
         }
       },
       "error": {
         "name_required": "Enter a name.",
         "energy_type_required": "Choose an energy type."
+      }
+    },
+    "zone_price": {
+      "entry_type": "Price at a zone",
+      "initiate_flow": {
+        "user": "Add price at a zone",
+        "reconfigure": "Change price at a zone"
+      },
+      "step": {
+        "user": {
+          "title": "Add price at a zone",
+          "description": "Suggestions for charges at this zone get the price. This requires the location of the car.",
+          "data": {
+            "zone": "Zone",
+            "price": "Price per kWh ({currency})"
+          }
+        },
+        "reconfigure": {
+          "title": "Change price at a zone",
+          "description": "Suggestions for charges at this zone get the price. This requires the location of the car.",
+          "data": {
+            "zone": "Zone",
+            "price": "Price per kWh ({currency})"
+          }
+        }
+      },
+      "error": {
+        "zone_has_price": "There is already a price for this zone."
       }
     }
   },
@@ -183,6 +226,18 @@
       "tyre_change_cost": {
         "name": "Tyre change costs"
       }
+    },
+    "event": {
+      "charge_suggestion": {
+        "name": "Charge suggestion",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "suggested": "Suggested"
+            }
+          }
+        }
+      }
     }
   },
   "services": {
@@ -195,6 +250,52 @@
           "description": "Vehicles to export. Leave it empty to export all."
         }
       }
+    },
+    "suggest_charge": {
+      "name": "Suggest charge",
+      "description": "Suggests a charge for the log, or completes the suggestion for the same charge. A person has to confirm it on the Refuel page.",
+      "fields": {
+        "device_id": {
+          "name": "Vehicle",
+          "description": "Electric car that was charged."
+        },
+        "suggestion_id": {
+          "name": "Suggestion ID",
+          "description": "Suggestion to complete. If it is empty, the suggestion of the vehicle that overlaps with the time is completed, or a new one is added."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Start of the charge. The default is the end."
+        },
+        "end": {
+          "name": "End",
+          "description": "End of the charge. The default is now."
+        },
+        "quantity": {
+          "name": "Energy",
+          "description": "Charged energy."
+        },
+        "unit_price": {
+          "name": "Price per kWh",
+          "description": "Price in the currency of Home Assistant."
+        },
+        "odometer": {
+          "name": "Odometer",
+          "description": "Reading during the charge."
+        },
+        "level_before": {
+          "name": "Level before",
+          "description": "Battery level before the charge."
+        },
+        "level_after": {
+          "name": "Level after",
+          "description": "Battery level after the charge."
+        },
+        "comment": {
+          "name": "Comment",
+          "description": "Comment for the entry."
+        }
+      }
     }
   },
   "exceptions": {
@@ -203,6 +304,9 @@
     },
     "unknown_vehicle": {
       "message": "The device {device_id} is not a vehicle of Refuel."
-    }
+    },
+    "cannot_charge": "Charges can only be suggested for electric vehicles that are not archived.",
+    "unknown_suggestion": "The suggestion does not exist. It may have been confirmed or dismissed.",
+    "end_before_start": "The charge ends before it starts."
   }
 }

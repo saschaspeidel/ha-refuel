@@ -7,3 +7,71 @@ export_log:
           multiple: true
           filter:
             - integration: refuel
+suggest_charge:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: refuel
+    suggestion_id:
+      required: false
+      selector:
+        text:
+    start:
+      required: false
+      selector:
+        datetime:
+    end:
+      required: false
+      selector:
+        datetime:
+    quantity:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: any
+          mode: box
+          unit_of_measurement: kWh
+    unit_price:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: any
+          mode: box
+    odometer:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 10000000
+          step: any
+          mode: box
+          unit_of_measurement: km
+    level_before:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: any
+          mode: box
+          unit_of_measurement: "%"
+    level_after:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: any
+          mode: box
+          unit_of_measurement: "%"
+    comment:
+      required: false
+      selector:
+        text:
