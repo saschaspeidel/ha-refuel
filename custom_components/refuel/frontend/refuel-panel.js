@@ -5,6 +5,7 @@
  * Created: 2026-12-31
  */
 
+import { renderComparison } from "./comparison.js";
 import { PERIOD_RECENT } from "./data.js";
 import { describeError } from "./dialog.js";
 import { h, iconButton } from "./dom.js";
@@ -300,8 +301,9 @@ class RefuelPanel extends HTMLElement {
 
     let title = "Refuel";
     let tabs = [
-      ["", t("vehicles"), !["overview", "prices"].includes(section)],
+      ["", t("vehicles"), !["overview", "comparison", "prices"].includes(section)],
       ["/overview", t("overview"), section === "overview"],
+      ["/comparison", t("comparison"), section === "comparison"],
       ["/prices", t("prices"), section === "prices"],
     ];
     let actions = null;
@@ -342,6 +344,8 @@ class RefuelPanel extends HTMLElement {
         content = renderPrices(context, stations, fuel, fuel && this.#getHistory(fuel));
       } else if (section === "overview") {
         content = renderOverview(context, vehicles);
+      } else if (section === "comparison") {
+        content = renderComparison(context, vehicles);
       } else {
         content = renderVehicles(context, vehicles);
       }

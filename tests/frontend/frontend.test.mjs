@@ -5,6 +5,11 @@ import { test } from "node:test";
 
 import { createScale } from "../../custom_components/refuel/frontend/charts.js";
 import {
+  compareCosts,
+  compareYears,
+  listComparable,
+} from "../../custom_components/refuel/frontend/comparison.js";
+import {
   createBuckets,
   findOdometerConflict,
   sortOwnFirst,
@@ -26,6 +31,7 @@ const createMonth = (month, distance) => ({
   quantity: 10,
   energy_cost: 20,
   distance_cost: 20,
+  distance_quantity: 10,
   car_wash_cost: 0,
   tyre_change_cost: 0,
 });
@@ -196,4 +202,48 @@ test("the cheap hour does not depend on the trend of the week", () => {
   assert.equal(findCheapHour(createWeek(7, 0.05)), 19);
   assert.equal(findCheapHour(createWeek(2, 0.05)), null);
   assert.equal(findCheapHour(createWeek(7, 0.001)), null);
+});
+
+test("costs of an electric car are compared with a combustion engine", () => {
+  const create = (name, energy_type, cost_per_km, last_fill, values = {}) => ({
+    name,
+    energy_type,
+    is_own: false,
+    archived: false,
+    statistics: { cost_per_km, last_fill, distance: 5000 },
+    ...values,
+  });
+  const vehicles = [
+    create("old", "diesel", 0.1, "2020-01-01", { archived: true }),
+    create("new", "petrol", 0.12, "2026-02-01"),
+    create("own", "petrol", 0.12, "2026-01-01", { is_own: true }),
+    create("empty", "petrol", null, null),
+    create("hydrogen", "hydrogen", 0.1, "2026-01-01"),
+    create("electric", "electricity", 0.07, "2026-01-01"),
+  ];
+  const names = (isElectric) => listComparable(vehicles, isElectric).map(({ name }) => name);
+  assert.deepEqual(names(false), ["own", "new", "old"]);
+  assert.deepEqual(names(true), ["electric"]);
+
+  const costs = compareCosts(vehicles[5], vehicles[1]);
+  assert.equal(costs.electricCost.toFixed(2), "7.00");
+  assert.equal(costs.difference.toFixed(2), "5.00");
+  assert.equal(costs.saved.toFixed(2), "250.00");
+  assert.ok(compareCosts(vehicles[1], vehicles[5]).saved < 0);
+});
+
+test("years add up all vehicles, but keep the units apart", () => {
+  const vehicles = [
+    { quantity_unit: "L", months: [createMonth("2024-12", 100), createMonth("2026-01", 200)] },
+    { quantity_unit: "kWh", months: [createMonth("2026-02", 50), createMonth("2026-03", 0)] },
+  ];
+  const years = compareYears(vehicles);
+  assert.deepEqual(years.map(({ year }) => year), ["2026", "2024"]);
+  assert.equal(years[0].distance, 250);
+  assert.equal(years[0].energy_cost, 60);
+  assert.deepEqual(years[0].consumption, [
+    { unit: "L", value: 5 },
+    { unit: "kWh", value: 40 },
+  ]);
+  assert.deepEqual(years[1].consumption, [{ unit: "L", value: 10 }]);
 });

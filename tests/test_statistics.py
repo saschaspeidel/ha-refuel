@@ -141,6 +141,9 @@ def test_months_match_totals(start: float | None) -> None:
     assert sum(month.energy_cost for month in months.values()) == total.energy_cost
     distance_cost = sum(month.distance_cost for month in months.values())
     assert distance_cost / total.distance == pytest.approx(total.cost_per_km)
+    # The first fill only counts if the odometer before it is known.
+    distance_quantity = sum(month.distance_quantity for month in months.values())
+    assert distance_quantity == (42 if start is None else 92)
 
 
 def test_consumption_per_fill() -> None:

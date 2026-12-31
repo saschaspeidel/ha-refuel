@@ -59,6 +59,8 @@ the car. No other device or account is needed.
 - **Evaluation** shows costs, distance, price and consumption for the last twelve
   months, a single year or all years. Every chart can also be shown as a table.
 - **Overview** adds up all vehicles. L, kg and kWh stay separate.
+- **Comparison** shows what 100 km cost with an electric car and with a combustion
+  engine, and puts costs, distance and consumption of all years next to each other.
 - **Prices** compares the petrol or diesel prices of your [filling
   stations](#suggestions-for-refuelling) and shows the cheapest price of the last seven
   days, and at what time it was usually lowest.

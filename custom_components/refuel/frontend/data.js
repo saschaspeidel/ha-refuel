@@ -13,6 +13,7 @@ const SUMS = [
   "quantity",
   "energy_cost",
   "distance_cost",
+  "distance_quantity",
   "car_wash_cost",
   "tyre_change_cost",
 ];

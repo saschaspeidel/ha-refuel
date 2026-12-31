@@ -45,6 +45,8 @@ class MonthFigures:
     energy_cost: float = 0
     # Part of the energy costs that belongs to the distance.
     distance_cost: float = 0
+    # Part of the quantity that belongs to the distance.
+    distance_quantity: float = 0
     car_wash_cost: float = 0
     tyre_change_cost: float = 0
 
@@ -168,6 +170,7 @@ def _calculate_months(
             month = months[f"{entry.date:%Y-%m}"]
             month.distance += max(odometer - previous, 0)
             month.distance_cost += entry.cost
+            month.distance_quantity += entry.quantity or 0
         previous = max(odometer, previous or 0)
     return dict(sorted(months.items()))
 
