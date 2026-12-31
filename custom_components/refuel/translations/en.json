@@ -269,6 +269,7 @@
     },
     "abort": {
       "not_loaded": "Refuel is not running. Check the integration and try again.",
+      "vehicles_changed": "The vehicles have changed in the meantime. Start the import again.",
       "export_ready": "Your export is ready: {link}\n\nThe link is valid for 15 minutes."
     }
   },

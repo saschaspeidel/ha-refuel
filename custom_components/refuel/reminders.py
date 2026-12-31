@@ -18,7 +18,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.translation import async_get_translations
 
 from .const import DOMAIN, LOGGER
-from .coordinator import RefuelCoordinator
+from .coordinator import RefuelCoordinator, async_get_coordinator
 from .models import Reminder, ReminderStatus
 
 MOBILE_APP_DOMAIN = "mobile_app"
@@ -83,8 +83,10 @@ async def _async_check_reminder(
     is_sent = await _async_send(coordinator.hass, reminder, vehicle.name, message)
     # Without anybody reached it is tried again the next day. If the reminder was
     # changed or deleted meanwhile, there is nothing to remember.
-    if is_sent and reminder in coordinator.reminders:
-        await coordinator.async_save_reminder(replace(reminder, notified=status))
+    # Sending takes a while, and a reload meanwhile leads to a new coordinator.
+    current = async_get_coordinator(coordinator.hass)
+    if is_sent and current is not None and reminder in current.reminders:
+        await current.async_save_reminder(replace(reminder, notified=status))
 
 
 async def _async_create_message(

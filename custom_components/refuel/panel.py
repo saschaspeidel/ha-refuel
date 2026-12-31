@@ -52,7 +52,9 @@ async def async_register_panel(hass: HomeAssistant) -> None:
 def async_remove_panel(hass: HomeAssistant) -> None:
     """Remove the page from the sidebar and stop loading the card."""
     frontend.async_remove_panel(hass, DOMAIN, warn_if_unknown=False)
-    frontend.remove_extra_js_url(hass, _get_card_url(hass))
+    # A disabled integration can be deleted without having been started.
+    if DATA_STATIC_URL in hass.data:
+        frontend.remove_extra_js_url(hass, _get_card_url(hass))
 
 
 @callback

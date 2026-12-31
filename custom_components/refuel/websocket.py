@@ -27,6 +27,7 @@ from .models import EntryType, LogEntry, Reminder, Vehicle
 from .reminders import async_find_phones
 from .sensor import ENERGY_UNITS
 from .statistics import VehicleStatistics, calculate_history
+from .validation import NOT_NEGATIVE
 
 ERR_NOT_LOADED = "not_loaded"
 
@@ -48,11 +49,10 @@ def _validate_picture(value: Any) -> str:
     return value
 
 
-_NOT_NEGATIVE = probatio.All(probatio.Coerce(float), probatio.Range(min=0))
 _COMMON_FIELDS = {
     probatio.Required("vehicle_id"): str,
     probatio.Required("date"): cv.date,
-    probatio.Required("cost"): _NOT_NEGATIVE,
+    probatio.Required("cost"): NOT_NEGATIVE,
     probatio.Optional("comment"): probatio.Any(None, str),
 }
 # The fields of an entry depend on its type.
@@ -63,9 +63,9 @@ ENTRY_SCHEMA = probatio.Any(
             probatio.Required("entry_type"): probatio.All(
                 EntryType.ENERGY.value, probatio.Coerce(EntryType)
             ),
-            probatio.Required("odometer"): _NOT_NEGATIVE,
-            probatio.Required("quantity"): _NOT_NEGATIVE,
-            probatio.Optional("unit_price"): probatio.Any(None, _NOT_NEGATIVE),
+            probatio.Required("odometer"): NOT_NEGATIVE,
+            probatio.Required("quantity"): NOT_NEGATIVE,
+            probatio.Optional("unit_price"): probatio.Any(None, NOT_NEGATIVE),
             probatio.Optional("is_full"): bool,
             probatio.Optional("level_after"): probatio.Any(
                 None, probatio.All(probatio.Coerce(float), probatio.Range(0, 100))
@@ -80,7 +80,7 @@ ENTRY_SCHEMA = probatio.Any(
                 probatio.In([EntryType.CAR_WASH.value, EntryType.TYRE_CHANGE.value]),
                 probatio.Coerce(EntryType),
             ),
-            probatio.Optional("odometer"): probatio.Any(None, _NOT_NEGATIVE),
+            probatio.Optional("odometer"): probatio.Any(None, NOT_NEGATIVE),
         }
     ),
 )
@@ -102,18 +102,18 @@ REMINDER_SCHEMA = probatio.All(
             ),
             probatio.Optional("due_date", default=None): probatio.Any(None, cv.date),
             probatio.Optional("due_odometer", default=None): probatio.Any(
-                None, _NOT_NEGATIVE
+                None, NOT_NEGATIVE
             ),
             probatio.Optional("interval_months", default=None): probatio.Any(
                 None, probatio.All(int, probatio.Range(1, 1200))
             ),
             probatio.Optional("interval_distance", default=None): probatio.Any(
-                None, probatio.All(probatio.Coerce(float), probatio.Range(min=1))
+                None, probatio.All(NOT_NEGATIVE, probatio.Range(min=1))
             ),
             probatio.Optional("notice_days", default=0): probatio.All(
                 int, probatio.Range(min=0)
             ),
-            probatio.Optional("notice_distance", default=0): _NOT_NEGATIVE,
+            probatio.Optional("notice_distance", default=0): NOT_NEGATIVE,
             probatio.Optional("recipients", default=list): probatio.All(
                 [str], probatio.Coerce(tuple)
             ),

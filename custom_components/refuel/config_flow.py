@@ -751,6 +751,11 @@ class RefuelOptionsFlow(OptionsFlow):
         # The config entry can be unloaded while the dialog is open.
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return self.async_abort(reason="not_loaded")
+        # So can vehicles be deleted, or restored from the same file.
+        known = {subentry.subentry_id for subentry in self._existing_vehicles}
+        new = {vehicle.subentry_id for vehicle in self._new_vehicles}
+        if new & known or not new | known >= set(self._targets.values()):
+            return self.async_abort(reason="vehicles_changed")
         candidates = [
             replace(entry, vehicle_id=vehicle_id)
             for key, vehicle_id in self._targets.items()
