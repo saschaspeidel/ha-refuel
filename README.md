@@ -7,7 +7,7 @@ history of all your vehicles and turns it into sensors for consumption and costs
 Everything is stored locally in Home Assistant and is part of its backups.
 
 > [!NOTE]
-> Refuel is in development. In HACS it has to be added as a custom repository.
+> Refuel is in development. In the Marketplace it has to be added from its link.
 
 ## Features
 
@@ -20,16 +20,28 @@ Everything is stored locally in Home Assistant and is part of its backups.
 - Consumption that also works for partial fills, if the level is known
 - German and English
 
+## Use cases
+
+- **Replace an app:** Import the history of your fuel app and keep the log where the
+  rest of your home already is.
+- **Compare vehicles:** See what a kilometre costs with each vehicle, and how the
+  consumption changes over the seasons.
+- **Charge reports:** Confirm what the car or wallbox has measured instead of typing it,
+  and export the log for your records.
+- **Several drivers:** Assign vehicles to users, so that everybody finds their own first.
+
 ## Requirements
 
-Home Assistant 2026.10 or newer.
+Home Assistant 2026.10 or newer. Refuel works with every vehicle, because you enter the
+data yourself. Suggestions for charges need an integration that provides the entities of
+the car. No other device or account is needed.
 
 ## Installation
 
-1. Open HACS, choose **Custom repositories** in the menu, and add
-   `https://github.com/saschaspeidel/ha-refuel` with the type **Integration**. Then
-   download **Refuel**. Without HACS, copy `custom_components/refuel` to the
-   `custom_components` folder of your Home Assistant configuration.
+1. Open **Settings > Marketplace** in Home Assistant, select **Add from link**, and
+   enter `https://github.com/saschaspeidel/ha-refuel`. Then open **Refuel** in the list
+   and install it. In Home Assistant 2026.10 use HACS, or copy
+   `custom_components/refuel` to the `custom_components` folder of your configuration.
 2. Restart Home Assistant.
 3. Go to **Settings > Devices & services > Add integration** and choose
    **Refuel**. You can import existing data right away or start with an empty log.
@@ -120,6 +132,19 @@ actions:
 The action `refuel.suggest_charge` completes a suggestion, for example with the energy
 that your wallbox has measured, or adds one. All values except the vehicle are optional.
 
+| Field | Meaning |
+| --- | --- |
+| `device_id` | Required. The electric car that was charged |
+| `suggestion_id` | Suggestion to complete |
+| `start`, `end` | Time of the charge. The default for the end is now, for the start it is the end |
+| `quantity` | Charged energy in kWh |
+| `unit_price` | Price per kWh in the currency of Home Assistant |
+| `odometer` | Reading during the charge in km |
+| `level_before`, `level_after` | Battery level in percent |
+| `comment` | Comment for the entry |
+
+It returns the `suggestion_id`.
+
 ```yaml
 action: refuel.suggest_charge
 data:
@@ -179,7 +204,11 @@ loss. Pictures, users, linked entities, prices at zones, filling stations and op
 suggestions are not part of it.
 
 For automations there is the action `refuel.export_log`. It returns `file_name`
-and `content`. Without `device_id` it exports all vehicles.
+and `content`.
+
+| Field | Meaning |
+| --- | --- |
+| `device_id` | Optional. One or more vehicles. Without it all vehicles are exported |
 
 ```yaml
 action: refuel.export_log
@@ -203,6 +232,9 @@ response_variable: export
 | Recent consumption | Over at least the last 1,000 km |
 | Last consumption | Since the previous fill with a known level. Disabled by default for electric cars |
 
+The sensors change right after an entry was added, changed or deleted. Refuel does not
+poll anything. Archived vehicles have no sensors.
+
 ### How the consumption is calculated
 
 The consumption needs two points at which the energy on board is known. A full
@@ -223,8 +255,10 @@ it and for the charge before. The chart shows averages over at least 1,000 km.
 
 ## Troubleshooting
 
-- **HACS shows no icon:** Home Assistant loads it from the installed integration, so it
+- **The Marketplace shows no icon:** Home Assistant loads it from the installed integration, so it
   appears after the download and a restart.
+- **A repair says that linked entities are missing:** A zone or sensor was deleted,
+  renamed or disabled. Choose another one in the vehicle, filling station or price.
 - **No suggestions for charges:** Check in the history whether the entity for the
   charging state changes. Some cars report the end of a charge hours later.
 - **No suggestions for refuelling:** Check that the vehicle is assigned to a user, that
@@ -238,7 +272,7 @@ contain no names, license plates or users.
 ## Removal
 
 Delete the integration under **Settings > Devices & services**. This also deletes
-the log. Then remove Refuel in HACS, or the folder `custom_components/refuel`, and restart.
+the log. Then uninstall Refuel in the Marketplace, and restart.
 
 ## Development
 

@@ -31,6 +31,9 @@
             "users": "Benutzer"
           },
           "data_description": {
+            "name": "Steht auf der Refuel-Seite und ist der Name des Geräts.",
+            "license_plate": "Optional. Steht hinter dem Namen, um ähnliche Fahrzeuge zu unterscheiden.",
+            "energy_type": "Womit das Fahrzeug fährt. Danach richtet sich, ob in Litern, Kilogramm oder kWh gerechnet wird.",
             "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
@@ -49,6 +52,9 @@
             "users": "Benutzer"
           },
           "data_description": {
+            "name": "Steht auf der Refuel-Seite und ist der Name des Geräts.",
+            "license_plate": "Optional. Steht hinter dem Namen, um ähnliche Fahrzeuge zu unterscheiden.",
+            "energy_type": "Womit das Fahrzeug fährt. Danach richtet sich, ob in Litern, Kilogramm oder kWh gerechnet wird.",
             "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
@@ -67,6 +73,7 @@
           "data_description": {
             "charging_entity": "Sensor mit dem Zustand charging oder Binärsensor, der während der Ladung an ist.",
             "level_entity": "Nötig, um die Energiemenge zu schätzen. Dafür muss auch die Akkugröße eingetragen sein.",
+            "odometer_entity": "Der Stand während der Ladung. Er trennt auch zwei Ladungen, wenn das Auto verspätet meldet.",
             "location_entity": "Trägt den Preis ein, der für eine Zone hinterlegt ist."
           }
         }
@@ -89,6 +96,10 @@
           "data": {
             "zone": "Zone",
             "price": "Preis pro kWh ({currency})"
+          },
+          "data_description": {
+            "zone": "Ort, an dem Strom immer gleich viel kostet, zum Beispiel dein Zuhause.",
+            "price": "Was eine kWh dort kostet."
           }
         },
         "reconfigure": {
@@ -97,6 +108,10 @@
           "data": {
             "zone": "Zone",
             "price": "Preis pro kWh ({currency})"
+          },
+          "data_description": {
+            "zone": "Ort, an dem Strom immer gleich viel kostet, zum Beispiel dein Zuhause.",
+            "price": "Was eine kWh dort kostet."
           }
         }
       },
@@ -120,6 +135,7 @@
             "diesel_price_entity": "Dieselpreis"
           },
           "data_description": {
+            "zone": "Zone um die Tankstelle mit etwa 100 m Radius. Dein Zuhause sollte nicht darin liegen.",
             "petrol_price_entity": "Optional. Sensor mit dem aktuellen Preis, zum Beispiel von Tankerkönig.",
             "diesel_price_entity": "Optional. Sensor mit dem aktuellen Preis, zum Beispiel von Tankerkönig."
           }
@@ -133,6 +149,7 @@
             "diesel_price_entity": "Dieselpreis"
           },
           "data_description": {
+            "zone": "Zone um die Tankstelle mit etwa 100 m Radius. Dein Zuhause sollte nicht darin liegen.",
             "petrol_price_entity": "Optional. Sensor mit dem aktuellen Preis, zum Beispiel von Tankerkönig.",
             "diesel_price_entity": "Optional. Sensor mit dem aktuellen Preis, zum Beispiel von Tankerkönig."
           }
@@ -157,6 +174,9 @@
         "description": "Die Datei enthält alle Einträge und die Angaben zu den Fahrzeugen. Refuel kann sie vollständig wieder importieren.",
         "data": {
           "vehicles": "Fahrzeuge"
+        },
+        "data_description": {
+          "vehicles": "Welche Fahrzeuge die Datei enthält."
         }
       },
       "import_file": {
@@ -164,6 +184,9 @@
         "description": "Unterstützt werden der deutsche CSV-Export der App GasManager und Exporte von Refuel selbst. Bereits vorhandene Einträge werden übersprungen, du kannst den Import also jederzeit wiederholen.",
         "data": {
           "file": "CSV-Datei"
+        },
+        "data_description": {
+          "file": "Die Datei, die du aus GasManager oder Refuel exportiert hast."
         }
       },
       "vehicles": {
@@ -171,6 +194,9 @@
         "description": "Welche Fahrzeuge möchtest du importieren? In Klammern steht die Anzahl der Einträge.",
         "data": {
           "vehicles": "Fahrzeuge"
+        },
+        "data_description": {
+          "vehicles": "Nur die Einträge dieser Fahrzeuge werden importiert."
         }
       },
       "target": {
@@ -178,6 +204,9 @@
         "description": "Wohin gehören die {count} Einträge von **{vehicle}**?",
         "data": {
           "target": "Fahrzeug"
+        },
+        "data_description": {
+          "target": "Wähle ein vorhandenes Fahrzeug, um die Einträge dort zu ergänzen, oder lege ein neues an."
         }
       },
       "new_vehicle": {
@@ -191,6 +220,9 @@
           "archived": "Archiviert"
         },
         "data_description": {
+          "name": "Steht auf der Refuel-Seite und ist der Name des Geräts.",
+          "license_plate": "Optional. Steht hinter dem Namen, um ähnliche Fahrzeuge zu unterscheiden.",
+          "energy_type": "Womit das Fahrzeug fährt. Danach richtet sich, ob in Litern, Kilogramm oder kWh gerechnet wird.",
           "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
           "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt."
         }
@@ -365,6 +397,12 @@
     },
     "end_before_start": {
       "message": "Die Ladung endet vor ihrem Beginn."
+    }
+  },
+  "issues": {
+    "missing_entities": {
+      "title": "Verknüpfungen von {name} fehlen",
+      "description": "Refuel findet diese Zonen oder Sensoren nicht. Vorschläge für **{name}** können deshalb ausbleiben oder unvollständig sein:\n\n{entities}\n\nWahrscheinlich wurden sie gelöscht, umbenannt oder deaktiviert. Öffne Refuel unter **Einstellungen > Geräte & Dienste**, ändere **{name}** und wähle andere aus oder entferne sie."
     }
   }
 }

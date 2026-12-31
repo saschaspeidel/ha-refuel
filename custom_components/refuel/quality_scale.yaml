@@ -1,0 +1,92 @@
+# Self-assessment. Home Assistant only grades integrations that are part of it.
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling:
+    status: exempt
+    comment: There is nothing to poll. All data is entered or comes from events.
+  brands: done
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency:
+    status: exempt
+    comment: There are no dependencies.
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: There are no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: There are no triggers. The event entities work with the ones for states.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure:
+    status: exempt
+    comment: There is no connection to a device or service.
+  test-before-setup:
+    status: exempt
+    comment: There is no connection to a device or service.
+  unique-config-entry: done
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable:
+    status: exempt
+    comment: The data is stored in Home Assistant, so it is always available.
+  integration-owner: done
+  log-when-unavailable:
+    status: exempt
+    comment: The data is stored in Home Assistant, so it is always available.
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: There is no authentication.
+  test-coverage: done
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery-update-info:
+    status: exempt
+    comment: Vehicles are added by hand, there is nothing to discover.
+  discovery:
+    status: exempt
+    comment: Vehicles are added by hand, there is nothing to discover.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: done
+  entity-category:
+    status: exempt
+    comment: All entities are primary, the default category fits.
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: >
+      The config entry has no settings. Vehicles, stations and prices are subentries
+      that can be reconfigured.
+  repair-issues: done
+  stale-devices: done
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: There are no dependencies.
+  inject-websession:
+    status: exempt
+    comment: There are no requests to other services.
+  strict-typing: done

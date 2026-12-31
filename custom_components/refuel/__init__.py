@@ -24,6 +24,7 @@ from .coordinator import (
     get_store,
 )
 from .export import async_setup_export
+from .linked_entities import async_check_linked_entities
 from .panel import async_register_panel, async_remove_panel, async_setup_panel
 from .refuelling import StationTracker
 from .suggest import async_setup_suggest
@@ -68,6 +69,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bo
             entry.async_on_unload(ChargeTracker(coordinator, vehicle).async_start())
     if coordinator.stations:
         entry.async_on_unload(StationTracker(coordinator).async_start())
+    async_check_linked_entities(hass, entry)
     return True
 
 
