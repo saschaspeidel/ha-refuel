@@ -46,7 +46,7 @@ small.warning::before { content: "⚠ "; }
 }
 .bar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 8px; }
 .bar h1:first-child { padding-left: 8px; }
-nav { display: flex; padding: 0 8px; border-bottom: 1px solid var(--divider-color); }
+nav { display: flex; padding: 0 8px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--divider-color); }
 nav a {
   padding: 12px 16px;
   color: inherit;
@@ -195,6 +195,14 @@ th { color: var(--secondary-text-color); font-weight: 400; text-align: left; }
 th, td { padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
 th:last-child, td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 
+.comparison { padding: 4px 16px; overflow-x: auto; }
+.comparison :is(th, td) { padding: 8px 0 8px 8px; text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; }
+.comparison thead th { vertical-align: bottom; }
+.comparison td { white-space: nowrap; }
+.comparison th:first-child { padding-left: 0; text-align: left; }
+.comparison tbody th { color: inherit; font-weight: 500; }
+.comparison tbody tr:last-child > * { border-bottom: 0; }
+
 /* Dialogs */
 dialog {
   width: min(560px, 100vw);
@@ -270,8 +278,9 @@ form footer {
   padding: 12px 20px;
   background: var(--ha-dialog-surface-background, var(--card-background-color));
 }
-/* On phones the dialog comes from the bottom, within reach of the thumb. */
+/* On phones all tabs fit side by side, and dialogs open within reach of the thumb. */
 @media (max-width: 600px) {
+  nav a { padding: 12px; }
   dialog { margin: auto 0 0; border-radius: 20px 20px 0 0; }
   form footer { padding-bottom: calc(12px + var(--refuel-inset-bottom)); }
 }
