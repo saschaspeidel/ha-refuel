@@ -305,8 +305,14 @@
     "unknown_vehicle": {
       "message": "Das Gerät {device_id} ist kein Fahrzeug von Refuel."
     },
-    "cannot_charge": "Ladungen lassen sich nur für Elektrofahrzeuge vorschlagen, die nicht archiviert sind.",
-    "unknown_suggestion": "Den Vorschlag gibt es nicht. Vielleicht wurde er schon bestätigt oder verworfen.",
-    "end_before_start": "Die Ladung endet vor ihrem Beginn."
+    "cannot_charge": {
+      "message": "Ladungen lassen sich nur für Elektrofahrzeuge vorschlagen, die nicht archiviert sind."
+    },
+    "unknown_suggestion": {
+      "message": "Den Vorschlag gibt es nicht. Vielleicht wurde er schon bestätigt oder verworfen."
+    },
+    "end_before_start": {
+      "message": "Die Ladung endet vor ihrem Beginn."
+    }
   }
 }

@@ -305,8 +305,14 @@
     "unknown_vehicle": {
       "message": "The device {device_id} is not a vehicle of Refuel."
     },
-    "cannot_charge": "Charges can only be suggested for electric vehicles that are not archived.",
-    "unknown_suggestion": "The suggestion does not exist. It may have been confirmed or dismissed.",
-    "end_before_start": "The charge ends before it starts."
+    "cannot_charge": {
+      "message": "Charges can only be suggested for electric vehicles that are not archived."
+    },
+    "unknown_suggestion": {
+      "message": "The suggestion does not exist. It may have been confirmed or dismissed."
+    },
+    "end_before_start": {
+      "message": "The charge ends before it starts."
+    }
   }
 }
