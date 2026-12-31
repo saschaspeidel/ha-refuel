@@ -1,0 +1,34 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+  "ASYNC", "B", "C4", "D", "E", "F", "I", "LOG", "N", "PERF", "PL", "PT", "RET",
+  "RUF", "SIM", "T20", "TC", "TRY", "UP", "W",
+]
+ignore = [
+  "D203",    # Conflicts with D211
+  "D213",    # Conflicts with D212
+  "PLR0913", # Many arguments are fine
+  "PLR2004", # Plain numbers are readable in tests and percentages
+  "TC001",   # Home Assistant imports its types at runtime
+  "TC002",
+  "TC003",
+  "TRY003",  # Short messages at the raise are fine
+  "TRY301",
+]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+combine-as-imports = true
+split-on-trailing-comma = false
+known-first-party = ["custom_components"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+explicit_package_bases = true

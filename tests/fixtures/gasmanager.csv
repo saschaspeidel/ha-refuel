@@ -1,0 +1,8 @@
+Date;Fahrzeug;Kategorie;Ausgaben;Preis;Menge (Kwh);Letzter Kilometerstand (km);Kilometerstand (km);Distanz (km);Teilfüllung;Kommentar
+01.03.24;Demo Benziner;Kraftstoff;60;1,5;40;10000;10500;500;;
+15.03.24;Demo Benziner;Kraftstoff;32;1,6;20;10800;11100;300;;Urlaub
+15.03.24;Demo Benziner;Kraftstoff;17;1,7;10;10500;10800;300;Ja;
+02.04.24;Demo Benziner;Kraftstoff;45,5;1,75;26;11100;11600;500;;
+05.04.24;Demo Benziner;Service;99;;;11600;11600;0;;
+01.05.24;Demo Stromer;Kraftstoff;19;0,38;50;1;251;250;;
+09.05.24;Demo Stromer;Kraftstoff;12,6;0,63;20;251;401;150;;

@@ -1,0 +1,208 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Refuel einrichten",
+        "description": "Wie möchtest du starten?",
+        "menu_options": {
+          "start_import": "Vorhandene Daten importieren",
+          "start_empty": "Mit leerem Tankbuch starten"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "vehicle": {
+      "entry_type": "Fahrzeug",
+      "initiate_flow": {
+        "user": "Fahrzeug hinzufügen",
+        "reconfigure": "Fahrzeug ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Fahrzeug hinzufügen",
+          "data": {
+            "name": "Name",
+            "license_plate": "Kennzeichen",
+            "energy_type": "Antriebsart",
+            "capacity": "Tank- oder Akkugröße",
+            "archived": "Archiviert",
+            "initial_odometer": "Kilometerstand zu Beginn"
+          },
+          "data_description": {
+            "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
+            "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
+            "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen."
+          }
+        },
+        "reconfigure": {
+          "title": "Fahrzeug ändern",
+          "data": {
+            "name": "Name",
+            "license_plate": "Kennzeichen",
+            "energy_type": "Antriebsart",
+            "capacity": "Tank- oder Akkugröße",
+            "archived": "Archiviert",
+            "initial_odometer": "Kilometerstand zu Beginn"
+          },
+          "data_description": {
+            "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
+            "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
+            "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Gib einen Namen ein.",
+        "energy_type_required": "Wähle eine Antriebsart aus."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Importieren oder exportieren",
+        "menu_options": {
+          "import_file": "Datei importieren",
+          "export": "Tankbuch exportieren"
+        }
+      },
+      "export": {
+        "title": "Tankbuch exportieren",
+        "description": "Die Datei enthält alle Einträge und die Angaben zu den Fahrzeugen. Refuel kann sie vollständig wieder importieren.",
+        "data": {
+          "vehicles": "Fahrzeuge"
+        }
+      },
+      "import_file": {
+        "title": "Datei importieren",
+        "description": "Unterstützt werden der deutsche CSV-Export der App GasManager und Exporte von Refuel selbst. Bereits vorhandene Einträge werden übersprungen, du kannst den Import also jederzeit wiederholen.",
+        "data": {
+          "file": "CSV-Datei"
+        }
+      },
+      "vehicles": {
+        "title": "Fahrzeuge auswählen",
+        "description": "Welche Fahrzeuge möchtest du importieren? In Klammern steht die Anzahl der Einträge.",
+        "data": {
+          "vehicles": "Fahrzeuge"
+        }
+      },
+      "target": {
+        "title": "Fahrzeug zuordnen",
+        "description": "Wohin gehören die {count} Einträge von **{vehicle}**?",
+        "data": {
+          "target": "Fahrzeug"
+        }
+      },
+      "new_vehicle": {
+        "title": "Neues Fahrzeug",
+        "description": "**{vehicle}**: {count} Einträge. Die Antriebsart steht nicht in der Datei, bitte wähle sie hier aus.",
+        "data": {
+          "name": "Name",
+          "license_plate": "Kennzeichen",
+          "energy_type": "Antriebsart",
+          "capacity": "Tank- oder Akkugröße",
+          "archived": "Archiviert"
+        },
+        "data_description": {
+          "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
+          "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt."
+        }
+      },
+      "confirm": {
+        "title": "Import starten",
+        "description": "- Neue Einträge: {new}\n- Schon vorhanden, werden übersprungen: {known}\n- Andere Kategorien, werden übersprungen: {unsupported}\n\nSummen der ausgewählten Fahrzeuge in der Datei: {cost} {currency} und {distance} km. Vergleiche sie mit deiner App, bevor du fortfährst."
+      }
+    },
+    "error": {
+      "invalid_row": "Zeile {line} der Datei ist nicht lesbar.",
+      "name_required": "Gib einen Namen ein.",
+      "no_entries": "Die Datei enthält keine Fahrzeuge.",
+      "no_vehicle_selected": "Wähle mindestens ein Fahrzeug aus.",
+      "unsupported_file": "Das ist weder ein deutscher CSV-Export von GasManager noch ein Export von Refuel.",
+      "energy_type_required": "Wähle eine Antriebsart aus."
+    },
+    "abort": {
+      "not_loaded": "Refuel läuft nicht. Prüfe die Integration und versuche es erneut.",
+      "export_ready": "Dein Export ist fertig: {link}\n\nDer Link ist 15 Minuten gültig."
+    }
+  },
+  "selector": {
+    "energy_type": {
+      "options": {
+        "petrol": "Benzin",
+        "diesel": "Diesel",
+        "lpg": "Autogas (LPG)",
+        "cng": "Erdgas (CNG)",
+        "hydrogen": "Wasserstoff",
+        "electricity": "Strom"
+      }
+    },
+    "target": {
+      "options": {
+        "new": "Neues Fahrzeug anlegen"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "average_consumption": {
+        "name": "Durchschnittsverbrauch"
+      },
+      "car_wash_cost": {
+        "name": "Kosten Autowäsche"
+      },
+      "cost_per_km": {
+        "name": "Energiekosten pro km"
+      },
+      "distance": {
+        "name": "Gefahrene Strecke"
+      },
+      "energy_cost": {
+        "name": "Energiekosten"
+      },
+      "last_consumption": {
+        "name": "Letzter Verbrauch"
+      },
+      "last_fill": {
+        "name": "Letzte Füllung"
+      },
+      "last_price": {
+        "name": "Letzter Preis"
+      },
+      "odometer": {
+        "name": "Kilometerstand"
+      },
+      "quantity": {
+        "name": "Gesamtmenge"
+      },
+      "recent_consumption": {
+        "name": "Aktueller Verbrauch"
+      },
+      "tyre_change_cost": {
+        "name": "Kosten Reifenwechsel"
+      }
+    }
+  },
+  "services": {
+    "export_log": {
+      "name": "Tankbuch exportieren",
+      "description": "Gibt das Tankbuch als CSV zurück, das Refuel wieder importieren kann.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeuge",
+          "description": "Fahrzeuge, die exportiert werden. Leer lassen, um alle zu exportieren."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Refuel ist nicht geladen."
+    },
+    "unknown_vehicle": {
+      "message": "Das Gerät {device_id} ist kein Fahrzeug von Refuel."
+    }
+  }
+}
