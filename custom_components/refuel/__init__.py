@@ -103,24 +103,28 @@ async def _async_update_listener(hass: HomeAssistant, entry: RefuelConfigEntry) 
 
 @callback
 def _async_update_devices(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:
-    """Create a device per vehicle and remove the sensors of archived vehicles.
+    """Create a device per vehicle and remove entities that are not used any more.
 
-    An archived vehicle keeps its device, so that it can still be exported.
+    An archived vehicle keeps its device, so that it can still be exported. If a
+    vehicle changes between fuel and electricity, it gets another kind of suggestions.
     """
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)
-    for vehicle in entry.runtime_data.vehicles.values():
+    vehicles = entry.runtime_data.vehicles
+    for vehicle in vehicles.values():
         device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
             config_subentry_id=vehicle.vehicle_id,
             identifiers={(DOMAIN, vehicle.vehicle_id)},
             name=vehicle.name,
         )
-    archived = {
-        vehicle.vehicle_id
-        for vehicle in entry.runtime_data.vehicles.values()
-        if vehicle.archived
-    }
     for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
-        if entity.config_subentry_id in archived:
+        owner = vehicles.get(entity.config_subentry_id or "")
+        if owner is not None and (
+            owner.archived
+            or (
+                entity.domain == Platform.EVENT
+                and entity.unique_id != f"{owner.vehicle_id}_{owner.suggestion_key}"
+            )
+        ):
             entity_registry.async_remove(entity.entity_id)

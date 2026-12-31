@@ -120,6 +120,13 @@ class Vehicle:
         return self.energy_type is EnergyType.ELECTRICITY and not self.archived
 
     @property
+    def suggestion_key(self) -> str:
+        """Return what kind of suggestions this vehicle gets."""
+        if self.energy_type is EnergyType.ELECTRICITY:
+            return "charge_suggestion"
+        return "fill_suggestion"
+
+    @property
     def can_refuel(self) -> bool:
         """Return if stops at stations can be suggested for this vehicle."""
         return self.energy_type is not EnergyType.ELECTRICITY and not self.archived
