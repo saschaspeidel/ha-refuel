@@ -24,6 +24,10 @@ CONF_IMPORT_NAME: Final = "import_name"
 CONF_INITIAL_ODOMETER: Final = "initial_odometer"
 CONF_LICENSE_PLATE: Final = "license_plate"
 CONF_USERS: Final = "users"
+# Who gets messages about new suggestions, and how.
+CONF_NOTIFY_ENTITIES: Final = "notify_entities"
+CONF_NOTIFY_HOME_ASSISTANT: Final = "notify_home_assistant"
+CONF_NOTIFY_USERS: Final = "notify_users"
 # Mileage limit of a leased car. Either all of them are set or none.
 CONF_LIMIT_DISTANCE: Final = "limit_distance"
 CONF_LIMIT_END: Final = "limit_end"

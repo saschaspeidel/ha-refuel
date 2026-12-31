@@ -262,7 +262,9 @@ class FlowDialog {
       };
     }
     if (type === "entity") {
-      return this.createEntityInput(schema.name, config, value);
+      return config.multiple
+        ? this.createEntityList(schema, config, value ?? [])
+        : this.createEntityInput(schema.name, config, value);
     }
     if (type === "select") {
       return this.createSelect(schema, config, value);
@@ -271,16 +273,21 @@ class FlowDialog {
     return { element: input, read: () => input.value.trim() };
   }
 
+  /** Create checkboxes for the entities that fit. */
+  createEntityList(schema, config, value) {
+    const { states } = this.context.hass;
+    const fitting = findEntities(states, config).map((state) => state.entity_id);
+    // An entity can be missing for a while, so what was saved stays in the list.
+    const options = [...new Set([...fitting, ...value])].map((entityId) => ({
+      value: entityId,
+      label: states[entityId]?.attributes.friendly_name ?? entityId,
+    }));
+    return this.createSelect(schema, { options, multiple: true }, value);
+  }
+
   /** Create an input that suggests the entities that fit. */
   createEntityInput(name, config, value) {
     const { states } = this.context.hass;
-    const filters = [config.filter ?? []].flat();
-    const fits = ({ entity_id: entityId, attributes }) =>
-      filters.some(
-        ({ domain, device_class: deviceClass }) =>
-          [domain].flat().includes(entityId.split(".")[0]) &&
-          (!deviceClass || [deviceClass].flat().includes(attributes.device_class)),
-      );
     const id = `entities-${name}`;
     const input = h("input", {
       type: "text",
@@ -291,11 +298,9 @@ class FlowDialog {
       placeholder: this.context.t("entity_search"),
       value,
     });
-    const options = Object.values(states)
-      .filter(fits)
-      .map((state) =>
-        h("option", { value: state.entity_id }, state.attributes.friendly_name ?? state.entity_id),
-      );
+    const options = findEntities(states, config).map((state) =>
+      h("option", { value: state.entity_id }, state.attributes.friendly_name ?? state.entity_id),
+    );
     return {
       element: h("span", {}, input, h("datalist", { id }, options)),
       errorKey: "invalid_entity",
@@ -343,11 +348,28 @@ class FlowDialog {
       element: h(
         "div",
         { class: "options" },
-        options.map(({ label }, index) => h("label", {}, inputs[index], label)),
+        options.length
+          ? options.map(({ label }, index) => h("label", {}, inputs[index], label))
+          : h("span", { class: "secondary" }, this.context.t("nothing_to_choose")),
       ),
       read: () => (config.multiple ? readSelected() : (readSelected()[0] ?? null)),
     };
   }
+}
+
+/** Return the states of the entities that an entity selector offers. */
+export function findEntities(states, config) {
+  const filters = [config.filter ?? []].flat();
+  const excluded = config.exclude_entities ?? [];
+  return Object.values(states).filter(
+    ({ entity_id: entityId, attributes }) =>
+      !excluded.includes(entityId) &&
+      filters.some(
+        ({ domain, device_class: deviceClass }) =>
+          [domain].flat().includes(entityId.split(".")[0]) &&
+          (!deviceClass || [deviceClass].flat().includes(attributes.device_class)),
+      ),
+  );
 }
 
 /** Show the paragraphs, lists and bold parts that the descriptions use. */

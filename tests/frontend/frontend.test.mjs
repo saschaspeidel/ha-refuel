@@ -17,6 +17,7 @@ import {
   sumMonths,
 } from "../../custom_components/refuel/frontend/data.js";
 import { createEntryValues } from "../../custom_components/refuel/frontend/entry-dialog.js";
+import { findEntities } from "../../custom_components/refuel/frontend/flow-dialog.js";
 import { Formatter, parseNumber } from "../../custom_components/refuel/frontend/format.js";
 import {
   chooseFuel,
@@ -427,4 +428,21 @@ test("the plan is described in whole kilometres", () => {
   assert.equal(describePlan(context, 1234.4), "1.234 km über Plan");
   assert.equal(describePlan(context, -300), "300 km unter Plan");
   assert.equal(describePlan(context, -0.4), "Im Plan");
+});
+
+test("entity selectors only offer what fits", () => {
+  const states = Object.fromEntries(
+    ["notify.mail", "notify.phone", "sensor.level", "sensor.price"].map((id) => [
+      id,
+      { entity_id: id, attributes: id === "sensor.level" ? { device_class: "battery" } : {} },
+    ]),
+  );
+  const find = (config) => findEntities(states, config).map((state) => state.entity_id);
+  assert.deepEqual(
+    find({ filter: [{ domain: ["notify"] }], exclude_entities: ["notify.phone"] }),
+    ["notify.mail"],
+  );
+  assert.deepEqual(find({ filter: [{ domain: ["sensor"], device_class: ["battery"] }] }), [
+    "sensor.level",
+  ]);
 });

@@ -3,19 +3,14 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import date
-import sys
-from types import ModuleType
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
-    MockModule,
-    MockUser,
     async_fire_time_changed,
     async_mock_service,
-    mock_integration,
 )
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
@@ -27,7 +22,7 @@ from custom_components.refuel.models import (
     Reminder,
     ReminderStatus,
 )
-from homeassistant.config_entries import ConfigEntryState, ConfigSubentryData
+from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 
@@ -66,34 +61,6 @@ async def entry(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> MockConf
 def vehicle_id(entry: MockConfigEntry) -> str:
     """Return the ID of the car."""
     return next(iter(entry.subentries))
-
-
-@pytest.fixture
-def phones(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
-) -> dict[str, list[ServiceCall]]:
-    """Return the messages by user. Only Anna and Ben have an app that gets them.
-
-    The real integration of the app needs a dozen packages that Refuel does not use,
-    so there is only what Refuel needs of it.
-    """
-    mock_integration(hass, MockModule("mobile_app"))
-    module = ModuleType("util")
-    module.get_notify_service = lambda _, webhook_id: (
-        None if webhook_id == "carl" else f"mobile_app_{webhook_id}"
-    )
-    monkeypatch.setitem(sys.modules, "homeassistant.components.mobile_app.util", module)
-    for user in ("anna", "ben", "carl"):
-        MockUser(id=user, name=user.title()).add_to_hass(hass)
-        entry = MockConfigEntry(
-            domain="mobile_app", title=user, data={"user_id": user, "webhook_id": user}
-        )
-        entry.add_to_hass(hass)
-        entry.mock_state(hass, ConfigEntryState.LOADED)
-    return {
-        user: async_mock_service(hass, "notify", f"mobile_app_{user}")
-        for user in ("anna", "ben")
-    }
 
 
 @pytest.fixture
@@ -272,7 +239,7 @@ async def test_failed_message(  # noqa: PLR0917
         hass, "notify", "mobile_app_anna", raise_exception=HomeAssistantError("No")
     )
     await _pass_nine(hass, freezer, "2026-05-02")
-    assert "Could not send a reminder to anna: No" in caplog.text
+    assert "Could not send a message to anna: No" in caplog.text
     calls = async_mock_service(hass, "notify", "mobile_app_anna")
     await _pass_nine(hass, freezer, "2026-05-03")
     await _pass_nine(hass, freezer, "2026-05-04")

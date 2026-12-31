@@ -6,23 +6,16 @@ Created: 2026-12-31
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from dataclasses import replace
 import datetime as dt
 
-from homeassistant.components.notify import DOMAIN as NOTIFY_DOMAIN
-from homeassistant.const import CONF_WEBHOOK_ID
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_change
-from homeassistant.helpers.translation import async_get_translations
 
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN
 from .coordinator import RefuelCoordinator, async_get_coordinator
+from .messages import async_create_text, async_send_to_phones
 from .models import Reminder, ReminderStatus
-
-MOBILE_APP_DOMAIN = "mobile_app"
-CONF_USER_ID = "user_id"
 
 # Once a day is enough, and nobody gets a message at night.
 CHECK_HOUR = 9
@@ -43,27 +36,6 @@ def async_track_reminders(coordinator: RefuelCoordinator) -> CALLBACK_TYPE:
     )
 
 
-@callback
-def async_find_phones(hass: HomeAssistant, users: Collection[str]) -> dict[str, str]:
-    """Return the notify actions of the apps of the users, with the device name."""
-    entries = [
-        entry
-        for entry in hass.config_entries.async_loaded_entries(MOBILE_APP_DOMAIN)
-        if entry.data[CONF_USER_ID] in users
-    ]
-    if not entries:
-        return {}
-    # That integration imports many others, so it is only used if it is running.
-    from homeassistant.components.mobile_app.util import get_notify_service  # noqa: PLC0415
-
-    return {
-        service: entry.title
-        for entry in entries
-        # Apps that are not allowed to send messages have no action.
-        if (service := get_notify_service(hass, entry.data[CONF_WEBHOOK_ID]))
-    }
-
-
 async def _async_check_reminder(
     coordinator: RefuelCoordinator, reminder: Reminder, today: dt.date
 ) -> None:
@@ -80,7 +52,15 @@ async def _async_check_reminder(
     message = await _async_create_message(
         coordinator.hass, reminder, status, today, odometer
     )
-    is_sent = await _async_send(coordinator.hass, reminder, vehicle.name, message)
+    is_sent = await async_send_to_phones(
+        coordinator.hass,
+        reminder.recipients,
+        vehicle.name,
+        message,
+        path=f"/{DOMAIN}/vehicle/{reminder.vehicle_id}/reminders",
+        # What is due replaces the earlier announcement.
+        tag=f"{DOMAIN}_{reminder.reminder_id}",
+    )
     # Without anybody reached it is tried again the next day. If the reminder was
     # changed or deleted meanwhile, there is nothing to remember.
     # Sending takes a while, and a reload meanwhile leads to a new coordinator.
@@ -108,40 +88,6 @@ async def _async_create_message(
     else:
         key = "reminder_distance"
         distance = (reminder.due_odometer or 0) - (odometer or 0)
-    translations = await async_get_translations(
-        hass, hass.config.language, "common", {DOMAIN}
+    return await async_create_text(
+        hass, key, name=reminder.name, days=days, distance=round(distance)
     )
-    return translations[f"component.{DOMAIN}.common.{key}"].format(
-        name=reminder.name, days=days, distance=round(distance)
-    )
-
-
-async def _async_send(
-    hass: HomeAssistant, reminder: Reminder, title: str, message: str
-) -> bool:
-    """Send a message to all recipients and return if somebody was reached."""
-    path = f"/{DOMAIN}/vehicle/{reminder.vehicle_id}/reminders"
-    is_sent = False
-    for service, phone in async_find_phones(hass, reminder.recipients).items():
-        try:
-            await hass.services.async_call(
-                NOTIFY_DOMAIN,
-                service,
-                {
-                    "title": title,
-                    "message": message,
-                    "data": {
-                        # The first one is for iOS, the second one for Android.
-                        "url": path,
-                        "clickAction": path,
-                        # What is due replaces the earlier announcement.
-                        "tag": f"{DOMAIN}_{reminder.reminder_id}",
-                    },
-                },
-                blocking=True,
-            )
-        except HomeAssistantError as err:
-            LOGGER.warning("Could not send a reminder to %s: %s", phone, err)
-        else:
-            is_sent = True
-    return is_sent

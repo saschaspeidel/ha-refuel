@@ -3,13 +3,22 @@
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
+import sys
+from types import ModuleType
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    MockModule,
+    MockUser,
+    async_mock_service,
+    mock_integration,
+)
 
 from custom_components.refuel.const import DOMAIN
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, ServiceCall
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -53,3 +62,31 @@ def upload(tmp_path: Path) -> Generator[Callable[[bytes], str]]:
         process_uploaded_file,
     ):
         yield store
+
+
+@pytest.fixture
+def phones(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, list[ServiceCall]]:
+    """Return the messages by user. Only Anna and Ben have an app that gets them.
+
+    The real integration of the app needs a dozen packages that Refuel does not use,
+    so there is only what Refuel needs of it.
+    """
+    mock_integration(hass, MockModule("mobile_app"))
+    module = ModuleType("util")
+    module.get_notify_service = lambda _, webhook_id: (
+        None if webhook_id == "carl" else f"mobile_app_{webhook_id}"
+    )
+    monkeypatch.setitem(sys.modules, "homeassistant.components.mobile_app.util", module)
+    for user in ("anna", "ben", "carl"):
+        MockUser(id=user, name=user.title()).add_to_hass(hass)
+        entry = MockConfigEntry(
+            domain="mobile_app", title=user, data={"user_id": user, "webhook_id": user}
+        )
+        entry.add_to_hass(hass)
+        entry.mock_state(hass, ConfigEntryState.LOADED)
+    return {
+        user: async_mock_service(hass, "notify", f"mobile_app_{user}")
+        for user in ("anna", "ben")
+    }
