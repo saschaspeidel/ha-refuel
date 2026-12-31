@@ -37,6 +37,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    DateSelector,
     EntitySelector,
     EntitySelectorConfig,
     EntityWithDeviceFilterSelectorConfig,
@@ -63,6 +64,10 @@ from .const import (
     CONF_INITIAL_ODOMETER,
     CONF_LEVEL_ENTITY,
     CONF_LICENSE_PLATE,
+    CONF_LIMIT_DISTANCE,
+    CONF_LIMIT_END,
+    CONF_LIMIT_ODOMETER,
+    CONF_LIMIT_START,
     CONF_LOCATION_ENTITY,
     CONF_ODOMETER_ENTITY,
     CONF_PETROL_PRICE_ENTITY,
@@ -86,6 +91,7 @@ from .models import EnergyType, LogEntry, Vehicle
 from .statistics import calculate_statistics
 
 CONF_FILE = "file"
+CONF_HAS_MILEAGE_LIMIT = "has_mileage_limit"
 CONF_TARGET = "target"
 CONF_VEHICLES = "vehicles"
 TARGET_NEW = "new"
@@ -151,7 +157,9 @@ def _vehicle_schema(users: list[SelectOptionDict]) -> probatio.Schema:
                 SelectSelectorConfig(
                     options=users, multiple=True, mode=SelectSelectorMode.LIST
                 )
-            )
+            ),
+            # Opens another step. It is not stored itself.
+            probatio.Required(CONF_HAS_MILEAGE_LIMIT, default=False): BooleanSelector(),
         }
     )
 
@@ -179,6 +187,28 @@ CAR_ENTITIES_SCHEMA = probatio.Schema(
         ),
         probatio.Optional(CONF_LOCATION_ENTITY): _entity_selector(
             Platform.DEVICE_TRACKER
+        ),
+    }
+)
+MILEAGE_LIMIT_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_LIMIT_START): DateSelector(),
+        probatio.Required(CONF_LIMIT_END): DateSelector(),
+        probatio.Required(CONF_LIMIT_ODOMETER): NumberSelector(
+            NumberSelectorConfig(
+                min=0,
+                step="any",
+                mode=NumberSelectorMode.BOX,
+                unit_of_measurement=UnitOfLength.KILOMETERS,
+            )
+        ),
+        probatio.Required(CONF_LIMIT_DISTANCE): NumberSelector(
+            NumberSelectorConfig(
+                min=1,
+                step="any",
+                mode=NumberSelectorMode.BOX,
+                unit_of_measurement=UnitOfLength.KILOMETERS,
+            )
         ),
     }
 )
@@ -312,6 +342,9 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
     def __init__(self) -> None:
         """Initialize the flow."""
         self._data: dict[str, Any] = {}
+        # The data before the change, empty for a new vehicle.
+        self._previous: Mapping[str, Any] = {}
+        self._has_mileage_limit = False
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -321,8 +354,7 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             data, errors = _clean_vehicle_input(user_input)
             if not errors:
-                self._data = data
-                return await self._async_continue({})
+                return self._async_continue(data)
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
@@ -343,8 +375,8 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
             if not errors:
                 if import_name := subentry.data.get(CONF_IMPORT_NAME):
                     data[CONF_IMPORT_NAME] = import_name
-                self._data = data
-                return await self._async_continue(subentry.data)
+                self._previous = subentry.data
+                return self._async_continue(data)
         users = await _async_list_users(self.hass, assigned)
         # Users who were deleted since would make the form invalid.
         known = [user["value"] for user in users if user["value"] in assigned]
@@ -352,35 +384,77 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
                 _vehicle_schema(users),
-                user_input or {**subentry.data, CONF_USERS: known},
+                user_input
+                or {
+                    **subentry.data,
+                    CONF_USERS: known,
+                    CONF_HAS_MILEAGE_LIMIT: CONF_LIMIT_DISTANCE in subentry.data,
+                },
             ),
             errors=errors,
         )
 
-    async def _async_continue(self, previous: Mapping[str, Any]) -> SubentryFlowResult:
-        """Ask for the entities of an electric car, or finish."""
-        if self._data[CONF_ENERGY_TYPE] != EnergyType.ELECTRICITY:
-            return self._async_finish()
-        if self._data[CONF_ARCHIVED]:
+    @callback
+    def _async_continue(self, data: dict[str, Any]) -> SubentryFlowResult:
+        """Ask for the entities of an electric car, or go on."""
+        self._has_mileage_limit = data.pop(CONF_HAS_MILEAGE_LIMIT)
+        self._data = data
+        if data[CONF_ENERGY_TYPE] != EnergyType.ELECTRICITY:
+            return self._async_continue_limit()
+        if data[CONF_ARCHIVED]:
             # Nobody drives it any more, but it could come back.
-            self._data |= {
-                key: previous[key]
+            data |= {
+                # The key is a marker of the schema, which cannot be stored.
+                str(key): self._previous[key]
                 for key in CAR_ENTITIES_SCHEMA.schema
-                if key in previous
+                if key in self._previous
             }
-            return self._async_finish()
+            return self._async_continue_limit()
         return self.async_show_form(
             step_id="charging",
             data_schema=self.add_suggested_values_to_schema(
-                CAR_ENTITIES_SCHEMA, previous
+                CAR_ENTITIES_SCHEMA, self._previous
             ),
-            last_step=True,
+            last_step=not self._has_mileage_limit,
         )
 
     async def async_step_charging(
         self, user_input: dict[str, Any]
     ) -> SubentryFlowResult:
         """Link the entities of the car."""
+        self._data |= user_input
+        return self._async_continue_limit()
+
+    @callback
+    def _async_continue_limit(self) -> SubentryFlowResult:
+        """Ask for the mileage limit if there is one, or finish."""
+        if not self._has_mileage_limit:
+            return self._async_finish()
+        return self._async_show_limit(self._previous)
+
+    @callback
+    def _async_show_limit(
+        self, values: Mapping[str, Any], errors: dict[str, str] | None = None
+    ) -> SubentryFlowResult:
+        """Show the form of the mileage limit."""
+        return self.async_show_form(
+            step_id="mileage_limit",
+            data_schema=self.add_suggested_values_to_schema(
+                MILEAGE_LIMIT_SCHEMA, values
+            ),
+            errors=errors,
+            last_step=True,
+        )
+
+    async def async_step_mileage_limit(
+        self, user_input: dict[str, Any]
+    ) -> SubentryFlowResult:
+        """Set the mileage limit."""
+        # Dates in the ISO format sort like the days they stand for.
+        if user_input[CONF_LIMIT_END] <= user_input[CONF_LIMIT_START]:
+            return self._async_show_limit(
+                user_input, {CONF_LIMIT_END: "end_before_start"}
+            )
         self._data |= user_input
         return self._async_finish()
 

@@ -24,6 +24,11 @@ CONF_IMPORT_NAME: Final = "import_name"
 CONF_INITIAL_ODOMETER: Final = "initial_odometer"
 CONF_LICENSE_PLATE: Final = "license_plate"
 CONF_USERS: Final = "users"
+# Mileage limit of a leased car. Either all of them are set or none.
+CONF_LIMIT_DISTANCE: Final = "limit_distance"
+CONF_LIMIT_END: Final = "limit_end"
+CONF_LIMIT_ODOMETER: Final = "limit_odometer"
+CONF_LIMIT_START: Final = "limit_start"
 # Entities of the car, from any other integration.
 CONF_CHARGING_ENTITY: Final = "charging_entity"
 CONF_LEVEL_ENTITY: Final = "level_entity"

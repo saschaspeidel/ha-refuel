@@ -19,6 +19,7 @@ Everything is stored locally in Home Assistant and is part of its backups.
 - Suggestions for charges of electric cars, which you only have to confirm
 - Suggestions for refuelling when you stop at one of your filling stations
 - Reminders for tyre change, inspection or service, sent to the phones you choose
+- Mileage limit for leased cars, with a forecast for the end of the contract
 - Export and import of the complete log as CSV
 - Consumption that also works for partial fills, if the level is known
 - German and English
@@ -100,9 +101,21 @@ Add and change vehicles on the Refuel page, or on the page of the integration un
 | Tank or battery size | Optional. Needed to use levels other than 100 % |
 | Odometer at the start | Optional. Reading before the first entry. If it is empty, distance and costs per km count from the first entry |
 | Users | Optional. Who drives it. The page lists the vehicle first for these users, and their location is used for [suggestions](#suggestions-for-refuelling). Everybody can still see and change it |
+| Mileage limit | Optional, for leased cars. See [below](#mileage-limit) |
 | Archived | For sold vehicles. Keeps the log and removes the sensors |
 
 Deleting a vehicle also deletes its log. Export it first if you may need it again.
+
+### Mileage limit
+
+Turn on **Mileage limit** in the form of the vehicle to enter the start and end of the
+contract, the odometer reading at the start and the kilometres for the whole term.
+**Evaluation** then shows whether the car is on plan, what is left per month and where it
+will be at the end of the contract.
+
+The plan spreads the kilometres evenly over the term. The forecast continues the average
+since the start, and appears after 30 days. Both are based on the latest odometer reading
+in the log or from the car, and the page shows its date.
 
 ## Suggestions for charges
 
@@ -258,7 +271,7 @@ Choose **Import** on the Refuel page, or **Configure** on the page of the integr
 Use the export button of a vehicle, or **Export all** in the list of vehicles.
 The file contains all entries and vehicle details, and Refuel imports it again without
 loss. Pictures, users, linked entities, prices at zones, filling stations,
-reminders and open suggestions are not part of it.
+mileage limits, reminders and open suggestions are not part of it.
 
 For automations there is the action `refuel.export_log`. It returns `file_name`
 and `content`.

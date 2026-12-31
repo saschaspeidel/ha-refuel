@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_UPDATED
 from .coordinator import RefuelCoordinator, async_get_coordinator
+from .mileage import calculate_mileage
 from .models import EntryType, LogEntry, Reminder, Vehicle
 from .reminders import async_find_phones
 from .sensor import ENERGY_UNITS
@@ -481,6 +482,7 @@ def _describe_vehicles(
                 if suggestion.vehicle_id == vehicle_id
             ],
             "current_odometer": coordinator.async_get_odometer(vehicle_id),
+            "mileage": _describe_mileage(coordinator, vehicle),
             "reminders": _describe_reminders(coordinator, vehicle_id),
             "is_own": user_id in vehicle.users,
             "picture_hash": _hash_picture(coordinator.pictures.get(vehicle_id)),
@@ -500,6 +502,17 @@ def _describe_reminders(
         for reminder in coordinator.reminders
         if reminder.vehicle_id == vehicle_id
     ]
+
+
+def _describe_mileage(
+    coordinator: RefuelCoordinator, vehicle: Vehicle
+) -> dict[str, Any] | None:
+    """Return how a vehicle does compared to its mileage limit."""
+    reading = coordinator.async_get_reading(vehicle.vehicle_id)
+    if vehicle.mileage_limit is None or reading is None:
+        return None
+    status = calculate_mileage(vehicle.mileage_limit, *reading)
+    return asdict(status) if status else None
 
 
 def _hash_picture(picture: str | None) -> str | None:
