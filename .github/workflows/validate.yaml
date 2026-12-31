@@ -24,7 +24,7 @@ jobs:
       - run: ruff format --check .
       - run: ruff check .
       - run: mypy custom_components/refuel
-      - run: pytest
+      - run: pytest --cov=custom_components.refuel --cov-fail-under=95
       - run: node --test tests/frontend/*.test.mjs
 
   hassfest:

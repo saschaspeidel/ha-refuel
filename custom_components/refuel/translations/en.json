@@ -31,6 +31,9 @@
             "users": "Users"
           },
           "data_description": {
+            "name": "Shown on the page and as the name of the device.",
+            "license_plate": "Optional. Shown behind the name, to tell similar vehicles apart.",
+            "energy_type": "What the vehicle runs on. It decides whether the log uses litres, kilograms or kWh.",
             "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
             "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry.",
@@ -49,6 +52,9 @@
             "users": "Users"
           },
           "data_description": {
+            "name": "Shown on the page and as the name of the device.",
+            "license_plate": "Optional. Shown behind the name, to tell similar vehicles apart.",
+            "energy_type": "What the vehicle runs on. It decides whether the log uses litres, kilograms or kWh.",
             "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
             "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry.",
@@ -67,6 +73,7 @@
           "data_description": {
             "charging_entity": "Sensor that says charging or binary sensor that is on while the car is charging.",
             "level_entity": "Needed to estimate the energy. The battery size must be set as well.",
+            "odometer_entity": "The reading during the charge. It also tells two charges apart if the car reports late.",
             "location_entity": "Fills in the price that is stored for a zone."
           }
         }
@@ -89,6 +96,10 @@
           "data": {
             "zone": "Zone",
             "price": "Price per kWh ({currency})"
+          },
+          "data_description": {
+            "zone": "Place where electricity always costs the same, for example your home.",
+            "price": "What a kWh costs there."
           }
         },
         "reconfigure": {
@@ -97,6 +108,10 @@
           "data": {
             "zone": "Zone",
             "price": "Price per kWh ({currency})"
+          },
+          "data_description": {
+            "zone": "Place where electricity always costs the same, for example your home.",
+            "price": "What a kWh costs there."
           }
         }
       },
@@ -120,6 +135,7 @@
             "diesel_price_entity": "Diesel price"
           },
           "data_description": {
+            "zone": "Zone around the filling station, with a radius of about 100 m. It should not contain your home.",
             "petrol_price_entity": "Optional. Sensor with the current price, for example from Tankerkoenig.",
             "diesel_price_entity": "Optional. Sensor with the current price, for example from Tankerkoenig."
           }
@@ -133,6 +149,7 @@
             "diesel_price_entity": "Diesel price"
           },
           "data_description": {
+            "zone": "Zone around the filling station, with a radius of about 100 m. It should not contain your home.",
             "petrol_price_entity": "Optional. Sensor with the current price, for example from Tankerkoenig.",
             "diesel_price_entity": "Optional. Sensor with the current price, for example from Tankerkoenig."
           }
@@ -157,6 +174,9 @@
         "description": "The file contains all entries and details of the vehicles. Refuel can import it again completely.",
         "data": {
           "vehicles": "Vehicles"
+        },
+        "data_description": {
+          "vehicles": "Which vehicles the file contains."
         }
       },
       "import_file": {
@@ -164,6 +184,9 @@
         "description": "Supported are the German CSV export of the GasManager app and exports of Refuel itself. Entries that already exist are skipped, so you can import again at any time.",
         "data": {
           "file": "CSV file"
+        },
+        "data_description": {
+          "file": "The file that you exported from GasManager or from Refuel."
         }
       },
       "vehicles": {
@@ -171,6 +194,9 @@
         "description": "Which vehicles do you want to import? The number of entries is in parentheses.",
         "data": {
           "vehicles": "Vehicles"
+        },
+        "data_description": {
+          "vehicles": "Only the entries of these vehicles are imported."
         }
       },
       "target": {
@@ -178,6 +204,9 @@
         "description": "Where do the {count} entries of **{vehicle}** belong?",
         "data": {
           "target": "Vehicle"
+        },
+        "data_description": {
+          "target": "Choose an existing vehicle to add the entries to its log, or create a new one."
         }
       },
       "new_vehicle": {
@@ -191,6 +220,9 @@
           "archived": "Archived"
         },
         "data_description": {
+          "name": "Shown on the page and as the name of the device.",
+          "license_plate": "Optional. Shown behind the name, to tell similar vehicles apart.",
+          "energy_type": "What the vehicle runs on. It decides whether the log uses litres, kilograms or kWh.",
           "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
           "archived": "For sold vehicles. Keeps the log, but removes the sensors."
         }
@@ -365,6 +397,12 @@
     },
     "end_before_start": {
       "message": "The charge ends before it starts."
+    }
+  },
+  "issues": {
+    "missing_entities": {
+      "title": "Linked entities of {name} are missing",
+      "description": "Refuel cannot find these zones or sensors, so suggestions for **{name}** may be missing or incomplete:\n\n{entities}\n\nThey were probably deleted, renamed or disabled. Open Refuel under **Settings > Devices & services**, change **{name}** and choose others, or remove them."
     }
   }
 }
