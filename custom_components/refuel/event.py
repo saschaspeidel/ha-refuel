@@ -16,7 +16,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN, SIGNAL_SUGGESTED
 from .coordinator import RefuelConfigEntry
-from .models import ChargeSuggestion, Vehicle
+from .models import Suggestion, Vehicle
 
 # The entities only wait for signals.
 PARALLEL_UPDATES = 0
@@ -29,26 +29,27 @@ async def async_setup_entry(
     entry: RefuelConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up an event entity for every vehicle that can be charged."""
+    """Set up an event entity for every vehicle that gets suggestions."""
     for vehicle in entry.runtime_data.vehicles.values():
-        if vehicle.can_charge:
+        if not vehicle.archived:
             async_add_entities(
-                [ChargeSuggestionEvent(vehicle)], config_subentry_id=vehicle.vehicle_id
+                [SuggestionEvent(vehicle)], config_subentry_id=vehicle.vehicle_id
             )
 
 
-class ChargeSuggestionEvent(EventEntity):
-    """Tells that there is a new charge to confirm."""
+class SuggestionEvent(EventEntity):
+    """Tells that there is a new charge or fill to confirm."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
-    _attr_translation_key = "charge_suggestion"
     _attr_event_types = [EVENT_SUGGESTED]  # noqa: RUF012
 
     def __init__(self, vehicle: Vehicle) -> None:
         """Initialize the entity."""
         self._vehicle_id = vehicle.vehicle_id
-        self._attr_unique_id = f"{vehicle.vehicle_id}_charge_suggestion"
+        key = "charge_suggestion" if vehicle.can_charge else "fill_suggestion"
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{vehicle.vehicle_id}_{key}"
         # The device itself is created during the setup of the config entry.
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, vehicle.vehicle_id)})
 
@@ -62,7 +63,7 @@ class ChargeSuggestionEvent(EventEntity):
         )
 
     @callback
-    def _async_handle_suggestion(self, suggestion: ChargeSuggestion) -> None:
+    def _async_handle_suggestion(self, suggestion: Suggestion) -> None:
         """Pass on a suggestion for this vehicle."""
         if suggestion.vehicle_id == self._vehicle_id:
             self._trigger_event(EVENT_SUGGESTED, suggestion.as_dict())

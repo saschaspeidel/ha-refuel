@@ -34,7 +34,7 @@
             "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
             "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry.",
-            "users": "Who drives it. The Refuel page lists the vehicle first for these users. Everybody can still see and change it."
+            "users": "Who drives it. The Refuel page lists the vehicle first for these users. If it is refuelled, Refuel suggests an entry when they stop at one of your filling stations. Everybody can still see and change it."
           }
         },
         "reconfigure": {
@@ -52,7 +52,7 @@
             "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
             "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry.",
-            "users": "Who drives it. The Refuel page lists the vehicle first for these users. Everybody can still see and change it."
+            "users": "Who drives it. The Refuel page lists the vehicle first for these users. If it is refuelled, Refuel suggests an entry when they stop at one of your filling stations. Everybody can still see and change it."
           }
         },
         "charging": {
@@ -102,6 +102,44 @@
       },
       "error": {
         "zone_has_price": "There is already a price for this zone."
+      }
+    },
+    "station": {
+      "entry_type": "Filling station",
+      "initiate_flow": {
+        "user": "Add filling station",
+        "reconfigure": "Change filling station"
+      },
+      "step": {
+        "user": {
+          "title": "Add filling station",
+          "description": "When somebody stays in this zone for three minutes, Refuel suggests an entry for the vehicles that are assigned to this person. The person needs a phone that reports its location, and a user of Home Assistant.",
+          "data": {
+            "zone": "Zone",
+            "petrol_price_entity": "Petrol price",
+            "diesel_price_entity": "Diesel price"
+          },
+          "data_description": {
+            "petrol_price_entity": "Optional. Sensor with the current price, for example from Tankerkoenig.",
+            "diesel_price_entity": "Optional. Sensor with the current price, for example from Tankerkoenig."
+          }
+        },
+        "reconfigure": {
+          "title": "Change filling station",
+          "description": "When somebody stays in this zone for three minutes, Refuel suggests an entry for the vehicles that are assigned to this person. The person needs a phone that reports its location, and a user of Home Assistant.",
+          "data": {
+            "zone": "Zone",
+            "petrol_price_entity": "Petrol price",
+            "diesel_price_entity": "Diesel price"
+          },
+          "data_description": {
+            "petrol_price_entity": "Optional. Sensor with the current price, for example from Tankerkoenig.",
+            "diesel_price_entity": "Optional. Sensor with the current price, for example from Tankerkoenig."
+          }
+        }
+      },
+      "error": {
+        "zone_has_station": "This zone already is a filling station."
       }
     }
   },
@@ -234,6 +272,16 @@
     "event": {
       "charge_suggestion": {
         "name": "Charge suggestion",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "suggested": "Suggested"
+            }
+          }
+        }
+      },
+      "fill_suggestion": {
+        "name": "Fill suggestion",
         "state_attributes": {
           "event_type": {
             "state": {

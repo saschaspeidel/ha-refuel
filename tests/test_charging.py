@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import (
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.refuel.const import DOMAIN
-from custom_components.refuel.models import ChargeSuggestion
+from custom_components.refuel.models import Suggestion
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -109,7 +109,7 @@ async def entry(hass: HomeAssistant, car: Car) -> MockConfigEntry:
     return entry
 
 
-def _suggestions(entry: MockConfigEntry) -> list[ChargeSuggestion]:
+def _suggestions(entry: MockConfigEntry) -> list[Suggestion]:
     """Return the open suggestions."""
     return entry.runtime_data.suggestions
 
@@ -288,7 +288,7 @@ async def test_confirm_and_dismiss(
     """Test what the page does with suggestions."""
     now = dt_util.utcnow()
     first, second = (
-        ChargeSuggestion(vehicle_id=next(iter(entry.subentries)), start=time, end=time)
+        Suggestion(vehicle_id=next(iter(entry.subentries)), start=time, end=time)
         for time in (now - timedelta(days=1), now)
     )
     for suggestion in (first, second):

@@ -20,6 +20,7 @@ from .const import (
     CONF_ARCHIVED,
     CONF_CAPACITY,
     CONF_CHARGING_ENTITY,
+    CONF_DIESEL_PRICE_ENTITY,
     CONF_ENERGY_TYPE,
     CONF_IMPORT_NAME,
     CONF_INITIAL_ODOMETER,
@@ -27,6 +28,7 @@ from .const import (
     CONF_LICENSE_PLATE,
     CONF_LOCATION_ENTITY,
     CONF_ODOMETER_ENTITY,
+    CONF_PETROL_PRICE_ENTITY,
     CONF_USERS,
 )
 
@@ -65,7 +67,8 @@ class Vehicle:
     # Name of the vehicle in imported files, used to recognise it next time.
     import_name: str | None = None
     archived: bool = False
-    # IDs of the Home Assistant users who drive it. The page lists it first for them.
+    # IDs of the Home Assistant users who drive it. The page lists it first for them,
+    # and their location tells when it was refuelled.
     users: tuple[str, ...] = ()
     # Entities of the car, used to notice when it was charged.
     charging_entity: str | None = None
@@ -77,6 +80,11 @@ class Vehicle:
     def can_charge(self) -> bool:
         """Return if charges can be suggested for this vehicle."""
         return self.energy_type is EnergyType.ELECTRICITY and not self.archived
+
+    @property
+    def can_refuel(self) -> bool:
+        """Return if stops at stations can be suggested for this vehicle."""
+        return self.energy_type is not EnergyType.ELECTRICITY and not self.archived
 
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> Self:
@@ -96,6 +104,30 @@ class Vehicle:
             level_entity=data.get(CONF_LEVEL_ENTITY),
             odometer_entity=data.get(CONF_ODOMETER_ENTITY),
             location_entity=data.get(CONF_LOCATION_ENTITY),
+        )
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class Station:
+    """A zone with a filling station, as configured in its config subentry."""
+
+    name: str
+    # Sensors with the current price, by what they are the price of.
+    price_entities: Mapping[EnergyType, str]
+
+    @classmethod
+    def from_subentry(cls, subentry: ConfigSubentry) -> Self:
+        """Create a station from its config subentry."""
+        return cls(
+            name=subentry.title,
+            price_entities={
+                energy_type: subentry.data[key]
+                for energy_type, key in (
+                    (EnergyType.PETROL, CONF_PETROL_PRICE_ENTITY),
+                    (EnergyType.DIESEL, CONF_DIESEL_PRICE_ENTITY),
+                )
+                if key in subentry.data
+            },
         )
 
 
@@ -166,8 +198,8 @@ class LogEntry:
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
-class ChargeSuggestion:
-    """A charge that is not in the log before a person has confirmed it."""
+class Suggestion:
+    """A charge or fill that is not in the log before a person has confirmed it."""
 
     vehicle_id: str
     start: dt.datetime
@@ -180,6 +212,8 @@ class ChargeSuggestion:
     level_before: float | None = None
     level_after: float | None = None
     comment: str | None = None
+    # The same for all vehicles that may have been refuelled at one stop.
+    stop_id: str | None = None
     suggestion_id: str = field(default_factory=ulid_now)
 
     def as_dict(self) -> dict[str, Any]:

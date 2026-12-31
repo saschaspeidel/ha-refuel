@@ -30,10 +30,11 @@ from .const import (
     STORAGE_KEY_CHARGING,
     STORAGE_KEY_PICTURES,
     STORAGE_VERSION,
+    SUBENTRY_TYPE_STATION,
     SUBENTRY_TYPE_VEHICLE,
     SUBENTRY_TYPE_ZONE_PRICE,
 )
-from .models import ChargeSession, ChargeSuggestion, LogEntry, Vehicle
+from .models import ChargeSession, LogEntry, Station, Suggestion, Vehicle
 from .statistics import VehicleStatistics, calculate_statistics
 
 type RefuelConfigEntry = ConfigEntry[RefuelCoordinator]
@@ -94,7 +95,7 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         self.entries: list[LogEntry] = []
         # JPEG files as base64 by vehicle ID.
         self.pictures: dict[str, str] = {}
-        self.suggestions: list[ChargeSuggestion] = []
+        self.suggestions: list[Suggestion] = []
         # Running charges by vehicle ID.
         self.sessions: dict[str, ChargeSession] = {}
         # Prices by the entity ID of the zone.
@@ -102,6 +103,12 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
             subentry.data[CONF_ZONE]: subentry.data[CONF_PRICE]
             for subentry in config_entry.subentries.values()
             if subentry.subentry_type == SUBENTRY_TYPE_ZONE_PRICE
+        }
+        # Stations by the entity ID of the zone.
+        self.stations: dict[str, Station] = {
+            subentry.data[CONF_ZONE]: Station.from_subentry(subentry)
+            for subentry in config_entry.subentries.values()
+            if subentry.subentry_type == SUBENTRY_TYPE_STATION
         }
         # Vehicles as they were when the config entry was set up. The config
         # entry is reloaded whenever they change.
@@ -119,7 +126,7 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         self.pictures = await self._picture_store.async_load() or {}
         if charging := await self._charging_store.async_load():
             self.suggestions = [
-                ChargeSuggestion.from_dict(item) for item in charging["suggestions"]
+                Suggestion.from_dict(item) for item in charging["suggestions"]
             ]
             self.sessions = {
                 vehicle_id: ChargeSession.from_dict(session)
@@ -213,7 +220,7 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
 
     def find_overlapping_suggestion(
         self, vehicle_id: str, start: datetime, end: datetime
-    ) -> ChargeSuggestion | None:
+    ) -> Suggestion | None:
         """Return the suggestion for a charge of the same vehicle at that time."""
         for suggestion in self.suggestions:
             if (
@@ -224,13 +231,13 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
                 return suggestion
         return None
 
-    async def async_add_suggestion(self, suggestion: ChargeSuggestion) -> None:
+    async def async_add_suggestion(self, suggestion: Suggestion) -> None:
         """Add a suggestion and tell automations about it."""
         self.suggestions = [*self.suggestions, suggestion]
         await self.async_save_charging()
         async_dispatcher_send(self.hass, SIGNAL_SUGGESTED, suggestion)
 
-    async def async_update_suggestion(self, changed: ChargeSuggestion) -> None:
+    async def async_update_suggestion(self, changed: Suggestion) -> None:
         """Replace the suggestion that has the same ID."""
         self.suggestions = [
             changed if item.suggestion_id == changed.suggestion_id else item
@@ -239,13 +246,34 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         await self.async_save_charging()
 
     async def async_delete_suggestion(self, suggestion_id: str) -> None:
-        """Delete a suggestion that was confirmed or dismissed."""
+        """Delete a suggestion that was dismissed."""
         self.suggestions = [
             item for item in self.suggestions if item.suggestion_id != suggestion_id
         ]
         await self.async_save_charging()
 
-    async def async_add_detected(self, detected: ChargeSuggestion) -> None:
+    async def async_confirm_suggestion(self, suggestion_id: str) -> None:
+        """Delete a suggestion that is in the log now.
+
+        Then the other vehicles were not refuelled at this stop.
+        """
+        stop_id = next(
+            (
+                item.stop_id
+                for item in self.suggestions
+                if item.suggestion_id == suggestion_id
+            ),
+            None,
+        )
+        self.suggestions = [
+            item
+            for item in self.suggestions
+            if item.suggestion_id != suggestion_id
+            and (stop_id is None or item.stop_id != stop_id)
+        ]
+        await self.async_save_charging()
+
+    async def async_add_detected(self, detected: Suggestion) -> None:
         """Suggest a charge that the entities of the car have shown.
 
         An automation can have been faster. What it entered is more accurate than

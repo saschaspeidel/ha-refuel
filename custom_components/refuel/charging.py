@@ -7,19 +7,8 @@ Created: 2026-12-31
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-import math
 
-from homeassistant.components.device_tracker import ATTR_IN_ZONES
-from homeassistant.components.zone import async_in_zones
-from homeassistant.const import (
-    ATTR_LATITUDE,
-    ATTR_LONGITUDE,
-    ATTR_UNIT_OF_MEASUREMENT,
-    STATE_ON,
-    STATE_UNAVAILABLE,
-    STATE_UNKNOWN,
-    UnitOfLength,
-)
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import (
     CALLBACK_TYPE,
     Event,
@@ -30,10 +19,10 @@ from homeassistant.core import (
 )
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
-from homeassistant.util.unit_conversion import DistanceConverter
 
 from .coordinator import RefuelCoordinator
-from .models import ChargeSession, ChargeSuggestion, Vehicle
+from .entity_states import async_find_zones, parse_number
+from .models import ChargeSession, Suggestion, Vehicle
 
 # States that integrations use while a car is charging.
 CHARGING_STATES = {
@@ -116,7 +105,7 @@ class ChargeTracker:
             self._async_handle_charging(
                 state.state.lower() in CHARGING_STATES, state.last_changed
             )
-        elif (value := _parse_number(state)) is None:
+        elif (value := parse_number(state)) is None:
             return
         elif state.entity_id == self._vehicle.level_entity:
             self._async_handle_level(value)
@@ -231,7 +220,7 @@ class ChargeTracker:
         self._coordinator.config_entry.async_create_task(
             self._hass,
             self._coordinator.async_add_detected(
-                ChargeSuggestion(
+                Suggestion(
                     vehicle_id=self._vehicle.vehicle_id,
                     start=session.start,
                     end=max(session.start, end),
@@ -262,22 +251,6 @@ class ChargeTracker:
         )
 
 
-def _parse_number(state: State) -> float | None:
-    """Return the number of a state, distances in kilometres."""
-    try:
-        value = float(state.state)
-    except ValueError:
-        return None
-    if not math.isfinite(value):
-        return None
-    unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-    if unit in DistanceConverter.VALID_UNITS:
-        value = round(
-            DistanceConverter.convert(value, unit, UnitOfLength.KILOMETERS), 1
-        )
-    return value
-
-
 @callback
 def _find_price(
     hass: HomeAssistant, location_entity: str | None, prices: dict[str, float]
@@ -285,9 +258,5 @@ def _find_price(
     """Return the price of the smallest zone with a price that the car is in."""
     if location_entity is None or (state := hass.states.get(location_entity)) is None:
         return None
-    zones: list[str] = state.attributes.get(ATTR_IN_ZONES) or []
-    latitude = state.attributes.get(ATTR_LATITUDE)
-    longitude = state.attributes.get(ATTR_LONGITUDE)
-    if not zones and latitude is not None and longitude is not None:
-        zones = async_in_zones(hass, latitude, longitude)[1]
+    zones = async_find_zones(hass, state)
     return next((prices[zone] for zone in zones if zone in prices), None)

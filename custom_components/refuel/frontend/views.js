@@ -65,7 +65,7 @@ export function renderVehicles(context, vehicles) {
   ];
 }
 
-/** Charges that wait for a confirmation. */
+/** Charges and fills that wait for a confirmation. */
 function renderSuggestions(context, vehicles, isNameShown = false) {
   const { t, format } = context;
   const rows = vehicles.flatMap((vehicle) =>
@@ -83,9 +83,9 @@ function renderSuggestions(context, vehicles, isNameShown = false) {
         {
           type: "button",
           class: "entry",
-          onclick: () => context.confirmCharge(vehicle, suggestion),
+          onclick: () => context.confirmSuggestion(vehicle, suggestion),
         },
-        icon("ev-station"),
+        icon(vehicle.energy_type === "electricity" ? "ev-station" : "gas-station"),
         h(
           "span",
           { class: "main" },

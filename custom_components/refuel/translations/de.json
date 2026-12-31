@@ -34,7 +34,7 @@
             "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
-            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Sehen und ändern können es weiterhin alle."
+            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Wird es betankt, schlägt Refuel einen Eintrag vor, wenn sie an einer deiner Tankstellen halten. Sehen und ändern können es weiterhin alle."
           }
         },
         "reconfigure": {
@@ -52,7 +52,7 @@
             "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
-            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Sehen und ändern können es weiterhin alle."
+            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Wird es betankt, schlägt Refuel einen Eintrag vor, wenn sie an einer deiner Tankstellen halten. Sehen und ändern können es weiterhin alle."
           }
         },
         "charging": {
@@ -102,6 +102,44 @@
       },
       "error": {
         "zone_has_price": "Für diese Zone gibt es schon einen Preis."
+      }
+    },
+    "station": {
+      "entry_type": "Tankstelle",
+      "initiate_flow": {
+        "user": "Tankstelle anlegen",
+        "reconfigure": "Tankstelle ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Tankstelle anlegen",
+          "description": "Hält sich jemand drei Minuten in dieser Zone auf, schlägt Refuel einen Eintrag für die Fahrzeuge vor, die dieser Person zugeordnet sind. Die Person braucht ein Handy, das seinen Standort meldet, und einen Benutzer in Home Assistant.",
+          "data": {
+            "zone": "Zone",
+            "petrol_price_entity": "Benzinpreis",
+            "diesel_price_entity": "Dieselpreis"
+          },
+          "data_description": {
+            "petrol_price_entity": "Optional. Sensor mit dem aktuellen Preis, zum Beispiel von Tankerkönig.",
+            "diesel_price_entity": "Optional. Sensor mit dem aktuellen Preis, zum Beispiel von Tankerkönig."
+          }
+        },
+        "reconfigure": {
+          "title": "Tankstelle ändern",
+          "description": "Hält sich jemand drei Minuten in dieser Zone auf, schlägt Refuel einen Eintrag für die Fahrzeuge vor, die dieser Person zugeordnet sind. Die Person braucht ein Handy, das seinen Standort meldet, und einen Benutzer in Home Assistant.",
+          "data": {
+            "zone": "Zone",
+            "petrol_price_entity": "Benzinpreis",
+            "diesel_price_entity": "Dieselpreis"
+          },
+          "data_description": {
+            "petrol_price_entity": "Optional. Sensor mit dem aktuellen Preis, zum Beispiel von Tankerkönig.",
+            "diesel_price_entity": "Optional. Sensor mit dem aktuellen Preis, zum Beispiel von Tankerkönig."
+          }
+        }
+      },
+      "error": {
+        "zone_has_station": "Diese Zone ist schon eine Tankstelle."
       }
     }
   },
@@ -234,6 +272,16 @@
     "event": {
       "charge_suggestion": {
         "name": "Ladevorschlag",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "suggested": "Vorgeschlagen"
+            }
+          }
+        }
+      },
+      "fill_suggestion": {
+        "name": "Tankvorschlag",
         "state_attributes": {
           "event_type": {
             "state": {
