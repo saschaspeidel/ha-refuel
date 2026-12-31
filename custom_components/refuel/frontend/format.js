@@ -157,14 +157,23 @@ export class Formatter {
       .join(separator);
   }
 
-  /** Format a moment, in the time zone of the device. */
-  dateTime(date) {
-    const time = new Intl.DateTimeFormat(this.language, {
+  /** Format the time of a moment, in the time zone of the device. */
+  time(date) {
+    return new Intl.DateTimeFormat(this.language, {
       hour: "2-digit",
       minute: "2-digit",
       hour12: this.isHour12,
     }).format(date);
-    return `${this.date(toIsoDate(date))}, ${time}`;
+  }
+
+  /** Format a moment, in the time zone of the device. */
+  dateTime(date) {
+    return `${this.date(toIsoDate(date))}, ${this.time(date)}`;
+  }
+
+  /** Format the day of the week. */
+  weekday(date) {
+    return new Intl.DateTimeFormat(this.language, { weekday: "short" }).format(date);
   }
 
   /** Format a month in the format YYYY-MM. */

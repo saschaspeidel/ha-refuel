@@ -111,6 +111,7 @@ class Vehicle:
 class Station:
     """A zone with a filling station, as configured in its config subentry."""
 
+    station_id: str
     name: str
     # Sensors with the current price, by what they are the price of.
     price_entities: Mapping[EnergyType, str]
@@ -119,6 +120,7 @@ class Station:
     def from_subentry(cls, subentry: ConfigSubentry) -> Self:
         """Create a station from its config subentry."""
         return cls(
+            station_id=subentry.subentry_id,
             name=subentry.title,
             price_entities={
                 energy_type: subentry.data[key]

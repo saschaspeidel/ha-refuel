@@ -165,7 +165,9 @@ async def test_several_vehicles(
     assert _names(entry) == []
 
 
-async def test_station_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+async def test_station_flow(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_ws_client: WebSocketGenerator
+) -> None:
     """Test adding and changing a station."""
     hass.states.async_set("zone.other", "0", {"friendly_name": "Other"})
     flows = hass.config_entries.subentries
@@ -191,3 +193,13 @@ async def test_station_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None
     assert result["reason"] == "reconfigure_successful"
     station = entry.runtime_data.stations["zone.other"]
     assert station.price_entities == {"diesel": PRICE}
+
+    client = await hass_ws_client()
+    await client.send_json_auto_id({"type": "refuel/subscribe"})
+    assert (await client.receive_json())["success"]
+    stations = (await client.receive_json())["event"]["stations"]
+    assert stations[1] == {
+        "station_id": subentry_id,
+        "name": "Other",
+        "price_entities": {"diesel": PRICE},
+    }

@@ -9,9 +9,10 @@ import { PERIOD_RECENT } from "./data.js";
 import { describeError } from "./dialog.js";
 import { h, iconButton } from "./dom.js";
 import { openEntryDialog } from "./entry-dialog.js";
-import { openImportDialog, openVehicleDialog } from "./flow-dialog.js";
+import { openImportDialog, openStationDialog, openVehicleDialog } from "./flow-dialog.js";
 import { openPictureDialog } from "./picture-dialog.js";
 import { Formatter } from "./format.js";
+import { chooseFuel, loadHistory, renderPrices } from "./prices.js";
 import { createTranslate } from "./strings.js";
 import { STYLES } from "./styles.js";
 import {
@@ -22,6 +23,7 @@ import {
 } from "./views.js";
 
 const RETRY_DELAY = 3000;
+const HISTORY_MAX_AGE = 600_000;
 
 /**
  * Home Assistant sets the properties hass, narrow and route. It sets hass again
@@ -34,6 +36,8 @@ class RefuelPanel extends HTMLElement {
   #data = null;
   // Pictures as data URL by their hash.
   #pictures = new Map();
+  // Prices of the last days, with the sensors and the time they were loaded for.
+  #history = { key: "", loaded: 0, points: null };
   #unsubscribe = null;
   #retryTimer = null;
   // Increases with every new subscription, so that outdated ones can be noticed.
@@ -42,7 +46,7 @@ class RefuelPanel extends HTMLElement {
   #onReady = () => this.#subscribe();
   #content = h("div", { class: "page" });
   // What the user has chosen on the page, kept while the views change.
-  #view = { period: PERIOD_RECENT, isArchiveOpen: false };
+  #view = { period: PERIOD_RECENT, isArchiveOpen: false, fuel: null };
 
   constructor() {
     super();
@@ -60,7 +64,8 @@ class RefuelPanel extends HTMLElement {
     if (
       previous?.locale !== hass.locale ||
       previous?.config.currency !== hass.config.currency ||
-      previous?.user !== hass.user
+      previous?.user !== hass.user ||
+      this.#havePricesChanged(previous, hass)
     ) {
       this.#render();
     }
@@ -167,6 +172,41 @@ class RefuelPanel extends HTMLElement {
     }
   }
 
+  /** Return if the page shows prices and one of them is new. */
+  #havePricesChanged(previous, hass) {
+    return (
+      this.#route.path === "/prices" &&
+      (this.#data?.stations ?? [])
+        .flatMap((station) => Object.values(station.price_entities))
+        .some((entityId) => previous?.states[entityId] !== hass.states[entityId])
+    );
+  }
+
+  /** Return the prices of the last days. Those not loaded yet appear later. */
+  #getHistory(fuel) {
+    const entityIds = this.#data.stations
+      .map((station) => station.price_entities[fuel])
+      .filter(Boolean);
+    const key = entityIds.join();
+    const isOther = key !== this.#history.key;
+    if (key && (isOther || Date.now() - this.#history.loaded > HISTORY_MAX_AGE)) {
+      const points = isOther ? null : this.#history.points;
+      const history = { key, loaded: Date.now(), points };
+      this.#history = history;
+      loadHistory((message) => this.#hass.callWS(message), entityIds).then(
+        (loaded) => {
+          history.points = loaded;
+          if (history === this.#history && this.#route.path === "/prices") {
+            this.#render();
+          }
+        },
+        // Without the recorder there are only the current prices.
+        () => undefined,
+      );
+    }
+    return this.#history.points;
+  }
+
   /** Return the tools that the views and dialogs share. */
   #createContext() {
     const hass = this.#hass;
@@ -187,6 +227,7 @@ class RefuelPanel extends HTMLElement {
       confirmSuggestion: (vehicle, suggestion) =>
         openEntryDialog(context, vehicle, null, suggestion),
       editVehicle: (vehicleId) => openVehicleDialog(context, vehicleId),
+      editStation: (stationId) => openStationDialog(context, stationId),
       editPicture: (vehicle) => openPictureDialog(context, vehicle),
       importFile: () => openImportDialog(context),
       exportLog: (vehicleId) => this.#export(t, vehicleId),
@@ -259,8 +300,9 @@ class RefuelPanel extends HTMLElement {
 
     let title = "Refuel";
     let tabs = [
-      ["", t("vehicles"), section !== "overview"],
+      ["", t("vehicles"), !["overview", "prices"].includes(section)],
       ["/overview", t("overview"), section === "overview"],
+      ["/prices", t("prices"), section === "prices"],
     ];
     let actions = null;
     let button = null;
@@ -294,10 +336,15 @@ class RefuelPanel extends HTMLElement {
         content = h("p", { class: "empty" }, t("vehicle_unknown"));
       }
     } else if (this.#data) {
-      content =
-        section === "overview"
-          ? renderOverview(context, this.#data.vehicles)
-          : renderVehicles(context, this.#data.vehicles);
+      const { stations, vehicles } = this.#data;
+      if (section === "prices") {
+        const fuel = chooseFuel(this.#view.fuel, stations, vehicles);
+        content = renderPrices(context, stations, fuel, fuel && this.#getHistory(fuel));
+      } else if (section === "overview") {
+        content = renderOverview(context, vehicles);
+      } else {
+        content = renderVehicles(context, vehicles);
+      }
     }
     if (!this.#data) {
       content = h("p", { class: "empty" }, t("loading"));

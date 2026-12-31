@@ -150,6 +150,8 @@ footer .danger { color: var(--error-color); margin-right: auto; }
 .side { justify-items: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Figures */
+.price { font-weight: 500; }
+div.entry { cursor: default; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; padding: 16px; }
 .tiles dt { color: var(--secondary-text-color); font-size: 14px; }
 .tiles dd { font-size: 20px; font-weight: 500; }

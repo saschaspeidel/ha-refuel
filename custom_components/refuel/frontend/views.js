@@ -387,7 +387,8 @@ function renderOtherCosts({ t, format }, sum) {
     .map((key) => [t(key), format.money(sum[key])]);
 }
 
-function renderTiles(tiles) {
+/** Create a card with figures, each with a label. */
+export function renderTiles(tiles) {
   return h(
     "dl",
     { class: "card tiles" },
