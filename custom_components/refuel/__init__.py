@@ -15,7 +15,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, SIGNAL_UPDATED
-from .coordinator import RefuelConfigEntry, RefuelCoordinator, get_store
+from .coordinator import (
+    RefuelConfigEntry,
+    RefuelCoordinator,
+    get_picture_store,
+    get_store,
+)
 from .export import async_setup_export
 from .panel import async_register_panel, async_remove_panel, async_setup_panel
 from .websocket import async_setup_websocket
@@ -65,9 +70,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:
-    """Delete the log together with the config entry."""
+    """Delete the log and the pictures together with the config entry."""
     async_remove_panel(hass)
     await get_store(hass).async_remove()
+    await get_picture_store(hass).async_remove()
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:

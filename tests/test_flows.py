@@ -170,7 +170,9 @@ async def test_import_with_slow_storage(
 
     async def slow_load(self: Store[Any]) -> Any:
         """Give other tasks the chance to run, like reading from a disk does."""
-        vehicles_at_load.append(len(config_entry.subentries))
+        # The pictures are loaded as well, but once per setup is enough to count.
+        if self.key == DOMAIN:
+            vehicles_at_load.append(len(config_entry.subentries))
         await asyncio.sleep(0.01)
         return await load(self)
 

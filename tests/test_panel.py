@@ -1,5 +1,6 @@
 """Test the page in the sidebar and its websocket commands."""
 
+from base64 import b64encode
 from typing import Any
 
 import pytest
@@ -219,3 +220,62 @@ async def test_reload_while_open(
     )
     await hass.async_block_till_done()
     assert (await _receive_vehicle(client))["name"] == "Neu"
+
+
+async def test_picture(
+    hass: HomeAssistant,
+    entry_with_car: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Test the picture of a vehicle from saving to removing the vehicle."""
+    client = await hass_ws_client()
+    vehicle = await _subscribe(client)
+    assert vehicle["picture_hash"] is None
+    vehicle_id = vehicle["vehicle_id"]
+    get = {"type": "refuel/picture/get", "vehicle_id": vehicle_id}
+    save = {"type": "refuel/picture/set", "vehicle_id": vehicle_id}
+    picture = b64encode(b"\xff\xd8\xff made up").decode()
+
+    async def set_picture(value: str | None) -> dict[str, Any]:
+        """Set the picture and return the vehicle afterwards."""
+        await client.send_json_auto_id({**save, "picture": value})
+        vehicle = await _receive_vehicle(client)
+        assert (await client.receive_json())["success"]
+        return vehicle
+
+    assert (await set_picture(picture))["picture_hash"]
+    assert await hass.config_entries.async_reload(entry_with_car.entry_id)
+    assert (await _receive_vehicle(client))["picture_hash"]
+    await client.send_json_auto_id(get)
+    assert (await client.receive_json())["result"] == {"picture": picture}
+
+    svg = b64encode(b"<svg/>").decode()
+    for invalid in ("?", svg, "A" * 1_000_001, 1):
+        await client.send_json_auto_id({**save, "picture": invalid})
+        assert (await client.receive_json())["error"]["code"] == "invalid_format"
+    await client.send_json_auto_id({**get, "vehicle_id": "unknown"})
+    assert (await client.receive_json())["error"]["code"] == "not_found"
+
+    assert (await set_picture(None))["picture_hash"] is None
+    await set_picture(picture)
+    hass.config_entries.async_remove_subentry(entry_with_car, vehicle_id)
+    await hass.async_block_till_done()
+    assert hass_storage["refuel.pictures"]["data"] == {}
+    await hass.config_entries.async_remove(entry_with_car.entry_id)
+    assert "refuel.pictures" not in hass_storage
+
+
+async def test_picture_needs_admin(
+    hass: HomeAssistant,
+    entry_with_car: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_read_only_access_token: str,
+) -> None:
+    """Test that only administrators change pictures, like the vehicles."""
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    vehicle_id = next(iter(entry_with_car.subentries))
+    await client.send_json_auto_id(
+        {"type": "refuel/picture/set", "vehicle_id": vehicle_id, "picture": None}
+    )
+    assert (await client.receive_json())["error"]["code"] == "unauthorized"

@@ -124,6 +124,8 @@ footer .danger { color: var(--error-color); margin-right: auto; }
 /* Vehicles */
 .vehicle { display: flex; align-items: center; padding-right: 12px; }
 .vehicle a { display: grid; flex: 1; gap: 2px; min-width: 0; padding: 16px; color: inherit; text-decoration: none; }
+.vehicle img { flex: none; width: 72px; height: 72px; margin-left: 12px; object-fit: cover; border-radius: 8px; }
+.preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; }
 .vehicle h2 { overflow-wrap: anywhere; }
 .facts { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; }
 
