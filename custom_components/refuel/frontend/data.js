@@ -106,6 +106,11 @@ export function findOdometerConflict(entries, date, odometer, entryId) {
   );
 }
 
+/** Return the vehicles with those of the user first, otherwise in the same order. */
+export function sortOwnFirst(vehicles) {
+  return vehicles.toSorted((a, b) => Number(b.is_own) - Number(a.is_own));
+}
+
 /** Return the highest odometer reading up to a date, or null. */
 export function findPreviousOdometer(vehicle, date, entryId) {
   const readings = vehicle.entries

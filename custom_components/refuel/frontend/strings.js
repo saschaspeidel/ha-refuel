@@ -7,6 +7,8 @@
 
 const en = {
   vehicles: "Vehicles",
+  own_vehicles: "My vehicles",
+  other_vehicles: "Other vehicles",
   overview: "Overview",
   entries: "Entries",
   evaluation: "Evaluation",
@@ -104,6 +106,8 @@ const en = {
 
 const de = {
   vehicles: "Fahrzeuge",
+  own_vehicles: "Meine Fahrzeuge",
+  other_vehicles: "Weitere Fahrzeuge",
   overview: "Übersicht",
   entries: "Einträge",
   evaluation: "Auswertung",

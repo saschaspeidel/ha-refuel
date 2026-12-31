@@ -58,6 +58,7 @@ Add and change vehicles on the Refuel page, or on the page of the integration un
 | Energy type | Decides on the units: L, kg (CNG, hydrogen) or kWh |
 | Tank or battery size | Optional. Needed to use levels other than 100 % |
 | Odometer at the start | Optional. Reading before the first entry. If it is empty, distance and costs per km count from the first entry |
+| Users | Optional. Who drives it. The page lists the vehicle first for these users, everybody can still see and change it |
 | Archived | For sold vehicles. Keeps the log and removes the sensors |
 
 Deleting a vehicle also deletes its log. Export it first if you may need it again.
@@ -143,7 +144,8 @@ Choose **Import** on the Refuel page, or **Configure** on the page of the integr
 
 Use the export button of a vehicle, or **Export all** in the list of vehicles.
 The file contains all entries and vehicle details, and Refuel imports it again without
-loss. Pictures, linked entities, prices at zones and open suggestions are not part of it.
+loss. Pictures, users, linked entities, prices at zones and open suggestions are not part
+of it.
 
 For automations there is the action `refuel.export_log`. It returns `file_name`
 and `content`. Without `device_id` it exports all vehicles.

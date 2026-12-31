@@ -4,7 +4,7 @@ from base64 import b64encode
 from typing import Any
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, MockUser
 from pytest_homeassistant_custom_component.typing import (
     ClientSessionGenerator,
     MockHAClientWebSocket,
@@ -13,7 +13,11 @@ from pytest_homeassistant_custom_component.typing import (
 
 from custom_components.refuel.const import DOMAIN
 from homeassistant.components.frontend import DATA_PANELS, async_panel_exists
-from homeassistant.config_entries import ConfigEntryDisabler, ConfigSubentryData
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigEntryDisabler,
+    ConfigSubentryData,
+)
 from homeassistant.core import HomeAssistant
 
 CHARGE = {
@@ -279,3 +283,50 @@ async def test_picture_needs_admin(
         {"type": "refuel/picture/set", "vehicle_id": vehicle_id, "picture": None}
     )
     assert (await client.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def test_users(
+    hass: HomeAssistant,
+    entry_with_car: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_read_only_user: MockUser,
+    hass_read_only_access_token: str,
+) -> None:
+    """Test assigning a vehicle, which marks it for the user and hides nothing."""
+    admin = await hass_ws_client()
+    other = await hass_ws_client(hass, hass_read_only_access_token)
+    assert not (await _subscribe(admin))["is_own"]
+    assert not (await _subscribe(other))["is_own"]
+
+    vehicle_id = next(iter(entry_with_car.subentries))
+    subentries = hass.config_entries.subentries
+    system_user = await hass.auth.async_create_system_user("System")
+    deleted_user = await hass.auth.async_create_user("Deleted")
+
+    async def assign(users: list[str], expected: list[str]) -> None:
+        """Change the vehicle through its form, which suggests the current users."""
+        result = await subentries.async_init(
+            (entry_with_car.entry_id, "vehicle"),
+            context={"source": SOURCE_RECONFIGURE, "subentry_id": vehicle_id},
+        )
+        ((key, selector),) = [
+            item for item in result["data_schema"].schema.items() if item[0] == "users"
+        ]
+        assert key.description["suggested_value"] == expected
+        options = {option["value"] for option in selector.config["options"]}
+        assert hass_read_only_user.id in options
+        # Home Assistant has created this one for itself.
+        assert system_user.id not in options
+        data = {"name": "Stromer", "energy_type": "petrol", "users": users}
+        result = await subentries.async_configure(result["flow_id"], data)
+        assert result["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+
+    await assign([hass_read_only_user.id, deleted_user.id], [])
+    assert not (await _receive_vehicle(admin))["is_own"]
+    assert (await _receive_vehicle(other))["is_own"]
+
+    await hass.auth.async_remove_user(deleted_user)
+    await assign([], [hass_read_only_user.id])
+    assert not (await _receive_vehicle(other))["is_own"]
+    assert "users" not in entry_with_car.subentries[vehicle_id].data

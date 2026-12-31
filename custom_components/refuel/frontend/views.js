@@ -12,6 +12,7 @@ import {
   createBuckets,
   isInBuckets,
   listYears,
+  sortOwnFirst,
   sumMonths,
 } from "./data.js";
 import { h, icon, iconButton } from "./dom.js";
@@ -22,8 +23,11 @@ const TYPE_ICONS = { car_wash: "car-wash", tyre_change: "tire" };
 /** List of all vehicles, the archived ones folded in below. */
 export function renderVehicles(context, vehicles) {
   const { t } = context;
-  const active = vehicles.filter((vehicle) => !vehicle.archived);
-  const archived = vehicles.filter((vehicle) => vehicle.archived);
+  const sorted = sortOwnFirst(vehicles);
+  const active = sorted.filter((vehicle) => !vehicle.archived);
+  const archived = sorted.filter((vehicle) => vehicle.archived);
+  const own = active.filter((vehicle) => vehicle.is_own);
+  const others = active.filter((vehicle) => !vehicle.is_own);
   const list = (items) =>
     h("div", { class: "grid" }, items.map((vehicle) => renderVehicleCard(context, vehicle)));
   const button = (name, label, onclick) =>
@@ -32,7 +36,15 @@ export function renderVehicles(context, vehicles) {
     renderSuggestions(context, active, true),
     !vehicles.length &&
       h("p", { class: "empty" }, t(context.isAdmin ? "no_vehicles" : "no_vehicles_user")),
-    list(active),
+    // The headings only help if there is something to tell apart.
+    own.length > 0 && others.length > 0
+      ? [
+          h("h2", { class: "section" }, t("own_vehicles")),
+          list(own),
+          h("h2", { class: "section" }, t("other_vehicles")),
+          list(others),
+        ]
+      : list(active),
     archived.length > 0 &&
       h(
         "details",

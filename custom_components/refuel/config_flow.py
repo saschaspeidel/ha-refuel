@@ -65,6 +65,7 @@ from .const import (
     CONF_LOCATION_ENTITY,
     CONF_ODOMETER_ENTITY,
     CONF_PRICE,
+    CONF_USERS,
     DOMAIN,
     SUBENTRY_TYPE_VEHICLE,
     SUBENTRY_TYPE_ZONE_PRICE,
@@ -127,6 +128,31 @@ VEHICLE_SCHEMA = IMPORTED_VEHICLE_SCHEMA.extend(
 )
 
 
+async def _async_list_users(
+    hass: HomeAssistant, assigned: Iterable[str] = ()
+) -> list[SelectOptionDict]:
+    """Return the users that a vehicle can be assigned to."""
+    return [
+        SelectOptionDict(value=user.id, label=user.name or user.id)
+        for user in await hass.auth.async_get_users()
+        # Deactivated users stay selectable if the vehicle is already theirs.
+        if not user.system_generated and (user.is_active or user.id in assigned)
+    ]
+
+
+def _vehicle_schema(users: list[SelectOptionDict]) -> probatio.Schema:
+    """Return the form of a vehicle."""
+    return VEHICLE_SCHEMA.extend(
+        {
+            probatio.Optional(CONF_USERS): SelectSelector(
+                SelectSelectorConfig(
+                    options=users, multiple=True, mode=SelectSelectorMode.LIST
+                )
+            )
+        }
+    )
+
+
 def _entity_selector(
     *domains: str, device_class: SensorDeviceClass | None = None
 ) -> EntitySelector:
@@ -171,8 +197,9 @@ def _clean_vehicle_input(
         key: value.strip() if isinstance(value, str) else value
         for key, value in user_input.items()
     }
-    if not data.get(CONF_LICENSE_PLATE):
-        data.pop(CONF_LICENSE_PLATE, None)
+    for key in (CONF_LICENSE_PLATE, CONF_USERS):
+        if not data.get(key):
+            data.pop(key, None)
     errors: dict[str, str] = {}
     if not data[CONF_NAME]:
         errors[CONF_NAME] = "name_required"
@@ -287,7 +314,9 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
                 return await self._async_continue({})
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(VEHICLE_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(
+                _vehicle_schema(await _async_list_users(self.hass)), user_input
+            ),
             errors=errors,
         )
 
@@ -296,6 +325,7 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Change a vehicle."""
         subentry = self._get_reconfigure_subentry()
+        assigned = subentry.data.get(CONF_USERS, [])
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = _clean_vehicle_input(user_input)
@@ -304,10 +334,14 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
                     data[CONF_IMPORT_NAME] = import_name
                 self._data = data
                 return await self._async_continue(subentry.data)
+        users = await _async_list_users(self.hass, assigned)
+        # Users who were deleted since would make the form invalid.
+        known = [user["value"] for user in users if user["value"] in assigned]
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                VEHICLE_SCHEMA, user_input or subentry.data
+                _vehicle_schema(users),
+                user_input or {**subentry.data, CONF_USERS: known},
             ),
             errors=errors,
         )

@@ -11,7 +11,12 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_IMPORT_NAME, CONF_LICENSE_PLATE, CONF_LOCATION_ENTITY
+from .const import (
+    CONF_IMPORT_NAME,
+    CONF_LICENSE_PLATE,
+    CONF_LOCATION_ENTITY,
+    CONF_USERS,
+)
 from .coordinator import RefuelConfigEntry
 
 TO_REDACT = {
@@ -19,6 +24,7 @@ TO_REDACT = {
     CONF_LICENSE_PLATE,
     CONF_LOCATION_ENTITY,
     CONF_NAME,
+    CONF_USERS,
 }
 
 

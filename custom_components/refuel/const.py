@@ -22,6 +22,7 @@ CONF_ENERGY_TYPE: Final = "energy_type"
 CONF_IMPORT_NAME: Final = "import_name"
 CONF_INITIAL_ODOMETER: Final = "initial_odometer"
 CONF_LICENSE_PLATE: Final = "license_plate"
+CONF_USERS: Final = "users"
 # Entities of the car, from any other integration.
 CONF_CHARGING_ENTITY: Final = "charging_entity"
 CONF_LEVEL_ENTITY: Final = "level_entity"
