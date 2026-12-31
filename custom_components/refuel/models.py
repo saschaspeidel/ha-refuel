@@ -32,6 +32,9 @@ from .const import (
     CONF_LIMIT_ODOMETER,
     CONF_LIMIT_START,
     CONF_LOCATION_ENTITY,
+    CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_HOME_ASSISTANT,
+    CONF_NOTIFY_USERS,
     CONF_ODOMETER_ENTITY,
     CONF_PETROL_PRICE_ENTITY,
     CONF_USERS,
@@ -113,6 +116,11 @@ class Vehicle:
     odometer_entity: str | None = None
     location_entity: str | None = None
     mileage_limit: MileageLimit | None = None
+    # Who gets messages about new suggestions: users on their phones, notify
+    # entities, and everybody in Home Assistant.
+    notify_users: tuple[str, ...] = ()
+    notify_entities: tuple[str, ...] = ()
+    notify_home_assistant: bool = False
 
     @property
     def can_charge(self) -> bool:
@@ -125,6 +133,13 @@ class Vehicle:
         if self.energy_type is EnergyType.ELECTRICITY:
             return "charge_suggestion"
         return "fill_suggestion"
+
+    @property
+    def has_notifications(self) -> bool:
+        """Return if anybody gets messages about new suggestions."""
+        return bool(
+            self.notify_users or self.notify_entities or self.notify_home_assistant
+        )
 
     @property
     def can_refuel(self) -> bool:
@@ -150,6 +165,9 @@ class Vehicle:
             odometer_entity=data.get(CONF_ODOMETER_ENTITY),
             location_entity=data.get(CONF_LOCATION_ENTITY),
             mileage_limit=MileageLimit.from_data(data),
+            notify_users=tuple(data.get(CONF_NOTIFY_USERS, ())),
+            notify_entities=tuple(data.get(CONF_NOTIFY_ENTITIES, ())),
+            notify_home_assistant=data.get(CONF_NOTIFY_HOME_ASSISTANT, False),
         )
 
 

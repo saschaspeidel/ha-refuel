@@ -3,7 +3,10 @@
     "reminder_due": "{name} ist fällig.",
     "reminder_tomorrow": "{name} ist morgen fällig.",
     "reminder_days": "{name} ist in {days} Tagen fällig.",
-    "reminder_distance": "{name} ist in {distance} km fällig."
+    "reminder_distance": "{name} ist in {distance} km fällig.",
+    "suggestion_fill": "Bei {station} getankt? Trage Menge und Kilometerstand in Refuel ein.",
+    "suggestion_charge": "Neue Ladung. Prüfe und bestätige sie in Refuel.",
+    "suggestion_charge_levels": "Von {before} auf {after} % geladen. Prüfe und bestätige die Ladung in Refuel."
   },
   "config": {
     "step": {
@@ -35,7 +38,8 @@
             "archived": "Archiviert",
             "initial_odometer": "Kilometerstand zu Beginn",
             "users": "Benutzer",
-            "has_mileage_limit": "Kilometerlimit"
+            "has_mileage_limit": "Kilometerlimit",
+            "has_notifications": "Nachrichten bei Vorschlägen"
           },
           "data_description": {
             "name": "Steht auf der Refuel-Seite und ist der Name des Geräts.",
@@ -45,7 +49,8 @@
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
             "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Wird es betankt, schlägt Refuel einen Eintrag vor, wenn sie an einer deiner Tankstellen halten. Sehen und ändern können es weiterhin alle.",
-            "has_mileage_limit": "Für Leasingautos. Danach gibst du Laufzeit und Kilometer ein und siehst in der Auswertung, ob du im Plan liegst."
+            "has_mileage_limit": "Für Leasingautos. Danach gibst du Laufzeit und Kilometer ein und siehst in der Auswertung, ob du im Plan liegst.",
+            "has_notifications": "Meldet eine neue Ladung oder Betankung, die bestätigt werden soll. Danach wählst du, wer auf welchem Weg eine Nachricht bekommt."
           }
         },
         "reconfigure": {
@@ -58,7 +63,8 @@
             "archived": "Archiviert",
             "initial_odometer": "Kilometerstand zu Beginn",
             "users": "Benutzer",
-            "has_mileage_limit": "Kilometerlimit"
+            "has_mileage_limit": "Kilometerlimit",
+            "has_notifications": "Nachrichten bei Vorschlägen"
           },
           "data_description": {
             "name": "Steht auf der Refuel-Seite und ist der Name des Geräts.",
@@ -68,7 +74,8 @@
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
             "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Wird es betankt, schlägt Refuel einen Eintrag vor, wenn sie an einer deiner Tankstellen halten. Sehen und ändern können es weiterhin alle.",
-            "has_mileage_limit": "Für Leasingautos. Danach gibst du Laufzeit und Kilometer ein und siehst in der Auswertung, ob du im Plan liegst."
+            "has_mileage_limit": "Für Leasingautos. Danach gibst du Laufzeit und Kilometer ein und siehst in der Auswertung, ob du im Plan liegst.",
+            "has_notifications": "Meldet eine neue Ladung oder Betankung, die bestätigt werden soll. Danach wählst du, wer auf welchem Weg eine Nachricht bekommt."
           }
         },
         "charging": {
@@ -102,12 +109,27 @@
             "limit_odometer": "Bei einem Neuwagen meist 0.",
             "limit_distance": "Zum Beispiel 30.000 km bei 10.000 km im Jahr und drei Jahren Laufzeit."
           }
+        },
+        "notifications": {
+          "title": "Nachrichten bei Vorschlägen",
+          "description": "Wer erfährt auf welchem Weg von einer neuen Ladung oder Betankung dieses Fahrzeugs?",
+          "data": {
+            "notify_users": "Aufs Handy",
+            "notify_entities": "Über andere Dienste",
+            "notify_home_assistant": "In Home Assistant"
+          },
+          "data_description": {
+            "notify_users": "Benutzer, die in der Home-Assistant-App angemeldet sind. Ein Tipp auf die Nachricht öffnet das Fahrzeug.",
+            "notify_entities": "Zum Beispiel E-Mail oder Telegram, wenn du sie in Home Assistant eingerichtet hast.",
+            "notify_home_assistant": "Erscheint bei allen Benutzern unter den Benachrichtigungen in der Seitenleiste und verschwindet, sobald der Vorschlag erledigt ist."
+          }
         }
       },
       "error": {
         "name_required": "Gib einen Namen ein.",
         "energy_type_required": "Wähle eine Antriebsart aus.",
-        "end_before_start": "Das Ende muss nach dem Beginn liegen."
+        "end_before_start": "Das Ende muss nach dem Beginn liegen.",
+        "recipient_required": "Wähle mindestens einen Weg aus."
       }
     },
     "zone_price": {

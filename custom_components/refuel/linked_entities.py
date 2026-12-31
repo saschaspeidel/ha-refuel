@@ -24,6 +24,7 @@ from .const import (
     CONF_DIESEL_PRICE_ENTITY,
     CONF_LEVEL_ENTITY,
     CONF_LOCATION_ENTITY,
+    CONF_NOTIFY_ENTITIES,
     CONF_ODOMETER_ENTITY,
     CONF_PETROL_PRICE_ENTITY,
     DOMAIN,
@@ -45,7 +46,7 @@ LINK_KEYS = (
 def async_check_linked_entities(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:
     """Check the links as long as the config entry is loaded.
 
-    Without them Refuel would only stop to suggest something, and nobody knew why.
+    Without them Refuel would silently stop to suggest or tell something.
     """
     vehicles = entry.runtime_data.vehicles
     for subentry in entry.subentries.values():
@@ -53,6 +54,7 @@ def async_check_linked_entities(hass: HomeAssistant, entry: RefuelConfigEntry) -
         if vehicle is not None and vehicle.archived:
             continue
         entity_ids = [subentry.data[key] for key in LINK_KEYS if key in subentry.data]
+        entity_ids += subentry.data.get(CONF_NOTIFY_ENTITIES, [])
         if entity_ids:
             entry.async_on_unload(_async_check_subentry(hass, subentry, entity_ids))
 

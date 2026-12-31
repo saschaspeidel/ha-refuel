@@ -35,6 +35,7 @@ from homeassistant.const import (
     UnitOfLength,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
     BooleanSelector,
     DateSelector,
@@ -69,6 +70,9 @@ from .const import (
     CONF_LIMIT_ODOMETER,
     CONF_LIMIT_START,
     CONF_LOCATION_ENTITY,
+    CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_HOME_ASSISTANT,
+    CONF_NOTIFY_USERS,
     CONF_ODOMETER_ENTITY,
     CONF_PETROL_PRICE_ENTITY,
     CONF_PRICE,
@@ -87,14 +91,21 @@ from .importer import (
     InvalidRowError,
     UnsupportedFileError,
 )
+from .messages import MOBILE_APP_DOMAIN, async_find_phones
 from .models import EnergyType, LogEntry, Vehicle
 from .statistics import calculate_statistics
 
 CONF_FILE = "file"
 CONF_HAS_MILEAGE_LIMIT = "has_mileage_limit"
+CONF_HAS_NOTIFICATIONS = "has_notifications"
 CONF_TARGET = "target"
 CONF_VEHICLES = "vehicles"
 TARGET_NEW = "new"
+NOTIFICATION_KEYS = (
+    CONF_NOTIFY_USERS,
+    CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_HOME_ASSISTANT,
+)
 
 STEP_IMPORT_SCHEMA = probatio.Schema(
     {
@@ -158,8 +169,9 @@ def _vehicle_schema(users: list[SelectOptionDict]) -> probatio.Schema:
                     options=users, multiple=True, mode=SelectSelectorMode.LIST
                 )
             ),
-            # Opens another step. It is not stored itself.
+            # Both of them open another step. They are not stored themselves.
             probatio.Required(CONF_HAS_MILEAGE_LIMIT, default=False): BooleanSelector(),
+            probatio.Required(CONF_HAS_NOTIFICATIONS, default=False): BooleanSelector(),
         }
     )
 
@@ -172,6 +184,42 @@ def _entity_selector(
     if device_class is not None:
         entity_filter["device_class"] = device_class.value
     return EntitySelector(EntitySelectorConfig(filter=[entity_filter]))
+
+
+@callback
+def _async_notifications_schema(
+    hass: HomeAssistant, users: list[SelectOptionDict]
+) -> probatio.Schema:
+    """Return the form that asks who gets messages about suggestions, and how."""
+    registry = er.async_get(hass)
+    return probatio.Schema(
+        {
+            probatio.Optional(CONF_NOTIFY_USERS): SelectSelector(
+                SelectSelectorConfig(
+                    options=users, multiple=True, mode=SelectSelectorMode.LIST
+                )
+            ),
+            probatio.Optional(CONF_NOTIFY_ENTITIES): EntitySelector(
+                EntitySelectorConfig(
+                    filter=[
+                        EntityWithDeviceFilterSelectorConfig(domain=[Platform.NOTIFY])
+                    ],
+                    # Phones are chosen by their user. Then a tap opens the vehicle,
+                    # which these entities do not support.
+                    exclude_entities=[
+                        entity.entity_id
+                        for entity in registry.entities.values()
+                        if entity.domain == Platform.NOTIFY
+                        and entity.platform == MOBILE_APP_DOMAIN
+                    ],
+                    multiple=True,
+                )
+            ),
+            probatio.Required(
+                CONF_NOTIFY_HOME_ASSISTANT, default=False
+            ): BooleanSelector(),
+        }
+    )
 
 
 CAR_ENTITIES_SCHEMA = probatio.Schema(
@@ -345,6 +393,7 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
         # The data before the change, empty for a new vehicle.
         self._previous: Mapping[str, Any] = {}
         self._has_mileage_limit = False
+        self._has_notifications = False
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -354,7 +403,7 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             data, errors = _clean_vehicle_input(user_input)
             if not errors:
-                return self._async_continue(data)
+                return await self._async_continue(data)
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
@@ -376,7 +425,7 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
                 if import_name := subentry.data.get(CONF_IMPORT_NAME):
                     data[CONF_IMPORT_NAME] = import_name
                 self._previous = subentry.data
-                return self._async_continue(data)
+                return await self._async_continue(data)
         users = await _async_list_users(self.hass, assigned)
         # Users who were deleted since would make the form invalid.
         known = [user["value"] for user in users if user["value"] in assigned]
@@ -389,18 +438,21 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
                     **subentry.data,
                     CONF_USERS: known,
                     CONF_HAS_MILEAGE_LIMIT: CONF_LIMIT_DISTANCE in subentry.data,
+                    CONF_HAS_NOTIFICATIONS: any(
+                        key in subentry.data for key in NOTIFICATION_KEYS
+                    ),
                 },
             ),
             errors=errors,
         )
 
-    @callback
-    def _async_continue(self, data: dict[str, Any]) -> SubentryFlowResult:
+    async def _async_continue(self, data: dict[str, Any]) -> SubentryFlowResult:
         """Ask for the entities of an electric car, or go on."""
         self._has_mileage_limit = data.pop(CONF_HAS_MILEAGE_LIMIT)
+        self._has_notifications = data.pop(CONF_HAS_NOTIFICATIONS)
         self._data = data
         if data[CONF_ENERGY_TYPE] != EnergyType.ELECTRICITY:
-            return self._async_continue_limit()
+            return await self._async_continue_limit()
         if data[CONF_ARCHIVED]:
             # Nobody drives it any more, but it could come back.
             data |= {
@@ -409,13 +461,13 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
                 for key in CAR_ENTITIES_SCHEMA.schema
                 if key in self._previous
             }
-            return self._async_continue_limit()
+            return await self._async_continue_limit()
         return self.async_show_form(
             step_id="charging",
             data_schema=self.add_suggested_values_to_schema(
                 CAR_ENTITIES_SCHEMA, self._previous
             ),
-            last_step=not self._has_mileage_limit,
+            last_step=not (self._has_mileage_limit or self._has_notifications),
         )
 
     async def async_step_charging(
@@ -423,13 +475,12 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Link the entities of the car."""
         self._data |= user_input
-        return self._async_continue_limit()
+        return await self._async_continue_limit()
 
-    @callback
-    def _async_continue_limit(self) -> SubentryFlowResult:
-        """Ask for the mileage limit if there is one, or finish."""
+    async def _async_continue_limit(self) -> SubentryFlowResult:
+        """Ask for the mileage limit if there is one, or go on."""
         if not self._has_mileage_limit:
-            return self._async_finish()
+            return await self._async_continue_notifications()
         return self._async_show_limit(self._previous)
 
     @callback
@@ -443,7 +494,7 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
                 MILEAGE_LIMIT_SCHEMA, values
             ),
             errors=errors,
-            last_step=True,
+            last_step=not self._has_notifications,
         )
 
     async def async_step_mileage_limit(
@@ -456,7 +507,43 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
                 user_input, {CONF_LIMIT_END: "end_before_start"}
             )
         self._data |= user_input
-        return self._async_finish()
+        return await self._async_continue_notifications()
+
+    async def _async_continue_notifications(self) -> SubentryFlowResult:
+        """Ask who gets messages about suggestions, or finish."""
+        if not self._has_notifications:
+            return self._async_finish()
+        return await self.async_step_notifications()
+
+    async def async_step_notifications(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Choose who gets messages about suggestions, and how."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if chosen := {key: value for key, value in user_input.items() if value}:
+                self._data |= chosen
+                return self._async_finish()
+            errors[CONF_NOTIFY_USERS] = "recipient_required"
+        previous = self._previous.get(CONF_NOTIFY_USERS, [])
+        users = [
+            user
+            for user in await _async_list_users(self.hass, previous)
+            # Whoever was chosen stays selectable, even if the app is gone.
+            if user["value"] in previous
+            or async_find_phones(self.hass, [user["value"]])
+        ]
+        # Users who were deleted since would make the form invalid.
+        known = [user["value"] for user in users if user["value"] in previous]
+        return self.async_show_form(
+            step_id="notifications",
+            data_schema=self.add_suggested_values_to_schema(
+                _async_notifications_schema(self.hass, users),
+                user_input or {**self._previous, CONF_NOTIFY_USERS: known},
+            ),
+            errors=errors,
+            last_step=True,
+        )
 
     @callback
     def _async_finish(self) -> SubentryFlowResult:

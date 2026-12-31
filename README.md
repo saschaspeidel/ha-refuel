@@ -18,6 +18,7 @@ Everything is stored locally in Home Assistant and is part of its backups.
 - Import of the German CSV export of the iOS app GasManager
 - Suggestions for charges of electric cars, which you only have to confirm
 - Suggestions for refuelling when you stop at one of your filling stations
+- Messages about new suggestions, with recipients and ways chosen per vehicle
 - Reminders for tyre change, inspection or service, sent to the phones you choose
 - Mileage limit for leased cars, with a forecast for the end of the contract
 - Export and import of the complete log as CSV
@@ -103,6 +104,7 @@ Add and change vehicles on the Refuel page, or on the page of the integration un
 | Tank or battery size | Optional. Needed to use levels other than 100 % |
 | Odometer at the start | Optional. Reading before the first entry. If it is empty, distance and costs per km count from the first entry |
 | Users | Optional. Who drives it. The page lists the vehicle first for these users, and their location is used for [suggestions](#suggestions-for-refuelling). Everybody can still see and change it |
+| Messages about suggestions | Optional. Who is told about a new charge or fill, and how. See [below](#messages-about-suggestions) |
 | Mileage limit | Optional, for leased cars. See [below](#mileage-limit) |
 | Archived | For sold vehicles. Keeps the log and removes the sensors |
 
@@ -150,7 +152,9 @@ Every electric car has the event entity **Charge suggestion**. It is triggered b
 new suggestion. The attributes contain `suggestion_id`, `start`, `end`, `odometer`,
 `quantity`, `is_estimated`, `unit_price`, `level_before`, `level_after` and `comment`.
 
-This automation sends a notification that opens the Refuel page:
+For a simple message there is a [setting of the
+vehicle](#messages-about-suggestions). For your own texts or conditions use an
+automation:
 
 ```yaml
 triggers:
@@ -233,6 +237,25 @@ suggestion**, which works like the one [for charges](#automations).
 Phones sometimes report late in the background. On iPhones the app needs the permission
 to always use the precise location.
 
+## Messages about suggestions
+
+Turn on **Messages about suggestions** in the form of the vehicle, and choose who is told
+about a new charge or fill:
+
+| Way | Meaning |
+| --- | --- |
+| On the phone | One or more users who are signed in to the Home Assistant app. A tap opens the vehicle on the Refuel page |
+| With other services | Notify entities of other integrations, for example for email or Telegram |
+| In Home Assistant | A notification for all users of Home Assistant. It disappears when the suggestion is confirmed or dismissed |
+
+The ways can be combined, and every vehicle has its own recipients. They do not depend on
+the **Users** of the vehicle, whose location is used for suggestions. If one stop leads to
+suggestions for several vehicles, every recipient gets a single message for them.
+
+The message is sent a few seconds after the suggestion was created. If an automation of
+yours already sends one, turn it off, otherwise you get both. Reminders have [their own
+recipients](#reminders).
+
 ## Reminders
 
 Open a vehicle and choose **Reminders** to add what has to be done, for example the next
@@ -273,7 +296,7 @@ Choose **Import** on the Refuel page, or **Configure** on the page of the integr
 Use the export button of a vehicle, or **Export all** in the list of vehicles.
 The file contains all entries and vehicle details, and Refuel imports it again without
 loss. Pictures, users, linked entities, prices at zones, filling stations,
-mileage limits, reminders and open suggestions are not part of it.
+mileage limits, recipients of messages, reminders and open suggestions are not part of it.
 
 For automations there is the action `refuel.export_log`. It returns `file_name`
 and `content`.
@@ -337,6 +360,8 @@ it and for the charge before. The chart shows averages over at least 1,000 km.
   this user is linked to a person, and that the person enters the zone in the history.
 - **No message for a reminder:** In the reminder, check that the recipient has the app
   that gets messages, and allow notifications in the app on the phone.
+- **No message about a suggestion:** Check the recipients in the form of the vehicle. A user
+  is only listed there if the app on the phone may send notifications.
 - **The page looks like the old version after an update:** Restart Home Assistant, then
   reload the page or close and reopen the app.
 

@@ -30,6 +30,7 @@ from .panel import async_register_panel, async_remove_panel, async_setup_panel
 from .refuelling import StationTracker
 from .reminders import async_track_reminders
 from .suggest import async_setup_suggest
+from .suggestion_messages import SuggestionNotifier
 from .websocket import async_setup_websocket
 
 PLATFORMS = [Platform.EVENT, Platform.SENSOR]
@@ -65,6 +66,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bo
     entry.async_on_unload(coordinator.async_add_listener(async_send_update))
     async_send_update()
 
+    if any(vehicle.has_notifications for vehicle in coordinator.vehicles.values()):
+        entry.async_on_unload(SuggestionNotifier(coordinator).async_start())
     # After the event entities exist, because a charge can have ended meanwhile.
     for vehicle in coordinator.vehicles.values():
         if vehicle.can_charge and vehicle.charging_entity:

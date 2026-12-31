@@ -3,7 +3,10 @@
     "reminder_due": "{name} is due.",
     "reminder_tomorrow": "{name} is due tomorrow.",
     "reminder_days": "{name} is due in {days} days.",
-    "reminder_distance": "{name} is due in {distance} km."
+    "reminder_distance": "{name} is due in {distance} km.",
+    "suggestion_fill": "Refuelled at {station}? Enter quantity and odometer in Refuel.",
+    "suggestion_charge": "New charge. Check and confirm it in Refuel.",
+    "suggestion_charge_levels": "Charged from {before} to {after} %. Check and confirm it in Refuel."
   },
   "config": {
     "step": {
@@ -35,7 +38,8 @@
             "archived": "Archived",
             "initial_odometer": "Odometer at the start",
             "users": "Users",
-            "has_mileage_limit": "Mileage limit"
+            "has_mileage_limit": "Mileage limit",
+            "has_notifications": "Messages about suggestions"
           },
           "data_description": {
             "name": "Shown on the page and as the name of the device.",
@@ -45,7 +49,8 @@
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
             "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry.",
             "users": "Who drives it. The Refuel page lists the vehicle first for these users. If it is refuelled, Refuel suggests an entry when they stop at one of your filling stations. Everybody can still see and change it.",
-            "has_mileage_limit": "For leased cars. You then enter the term and the kilometres, and see in the evaluation whether you are on plan."
+            "has_mileage_limit": "For leased cars. You then enter the term and the kilometres, and see in the evaluation whether you are on plan.",
+            "has_notifications": "Tells the people of your choice when there is a new charge or fill to confirm. You then choose who gets a message, and how."
           }
         },
         "reconfigure": {
@@ -58,7 +63,8 @@
             "archived": "Archived",
             "initial_odometer": "Odometer at the start",
             "users": "Users",
-            "has_mileage_limit": "Mileage limit"
+            "has_mileage_limit": "Mileage limit",
+            "has_notifications": "Messages about suggestions"
           },
           "data_description": {
             "name": "Shown on the page and as the name of the device.",
@@ -68,7 +74,8 @@
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
             "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry.",
             "users": "Who drives it. The Refuel page lists the vehicle first for these users. If it is refuelled, Refuel suggests an entry when they stop at one of your filling stations. Everybody can still see and change it.",
-            "has_mileage_limit": "For leased cars. You then enter the term and the kilometres, and see in the evaluation whether you are on plan."
+            "has_mileage_limit": "For leased cars. You then enter the term and the kilometres, and see in the evaluation whether you are on plan.",
+            "has_notifications": "Tells the people of your choice when there is a new charge or fill to confirm. You then choose who gets a message, and how."
           }
         },
         "charging": {
@@ -102,12 +109,27 @@
             "limit_odometer": "Usually 0 for a new car.",
             "limit_distance": "For example 30,000 km for 10,000 km per year and a term of three years."
           }
+        },
+        "notifications": {
+          "title": "Messages about suggestions",
+          "description": "Who is told about a new charge or fill of this vehicle, and how?",
+          "data": {
+            "notify_users": "On the phone",
+            "notify_entities": "With other services",
+            "notify_home_assistant": "In Home Assistant"
+          },
+          "data_description": {
+            "notify_users": "Users who are signed in to the Home Assistant app. A tap on the message opens the vehicle.",
+            "notify_entities": "For example email or Telegram, if you have set them up in Home Assistant.",
+            "notify_home_assistant": "Appears under the notifications in the sidebar for all users, and disappears when the suggestion is done."
+          }
         }
       },
       "error": {
         "name_required": "Enter a name.",
         "energy_type_required": "Choose an energy type.",
-        "end_before_start": "The end must be after the start."
+        "end_before_start": "The end must be after the start.",
+        "recipient_required": "Choose at least one way."
       }
     },
     "zone_price": {

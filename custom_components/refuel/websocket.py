@@ -22,9 +22,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_UPDATED
 from .coordinator import RefuelCoordinator, async_get_coordinator
+from .messages import async_find_phones
 from .mileage import calculate_mileage
 from .models import EntryType, LogEntry, Reminder, Vehicle
-from .reminders import async_find_phones
 from .sensor import ENERGY_UNITS
 from .statistics import VehicleStatistics, calculate_history
 from .validation import NOT_NEGATIVE

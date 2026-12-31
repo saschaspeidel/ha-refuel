@@ -15,6 +15,8 @@ from .const import (
     CONF_IMPORT_NAME,
     CONF_LICENSE_PLATE,
     CONF_LOCATION_ENTITY,
+    CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_USERS,
     CONF_USERS,
 )
 from .coordinator import RefuelConfigEntry
@@ -24,6 +26,8 @@ TO_REDACT = {
     CONF_LICENSE_PLATE,
     CONF_LOCATION_ENTITY,
     CONF_NAME,
+    CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_USERS,
     CONF_USERS,
 }
 

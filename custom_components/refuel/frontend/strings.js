@@ -150,6 +150,7 @@ const en = {
   dismiss_confirm: "Really dismiss?",
   quantity_estimated: "Estimated from the battery level, without losses.",
   entity_search: "Search by name",
+  nothing_to_choose: "Nothing set up yet",
   invalid_entity: "Choose an entity from the list.",
   last_entry: "Last entry",
   card_description:
@@ -343,6 +344,7 @@ const de = {
   dismiss_confirm: "Wirklich verwerfen?",
   quantity_estimated: "Aus dem Akkustand geschätzt, ohne Ladeverluste.",
   entity_search: "Nach Name suchen",
+  nothing_to_choose: "Noch nichts eingerichtet",
   invalid_entity: "Wähle eine Entität aus der Liste.",
   last_entry: "Letzter Eintrag",
   card_description:
