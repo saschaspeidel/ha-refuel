@@ -282,6 +282,39 @@ async def test_import_into_deleted_vehicle(
     assert len(config_entry.runtime_data.entries) == count
 
 
+async def test_change_energy_type(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    upload: Upload,
+    gasmanager_file: bytes,
+) -> None:
+    """Test that only the entity for the current kind of suggestions is kept."""
+    await _import_demo(hass, config_entry, upload(gasmanager_file))
+    vehicle_id = next(iter(config_entry.subentries))
+    entity_registry = er.async_get(hass)
+
+    def list_events() -> list[str]:
+        """Return the unique IDs of the event entities of the vehicle."""
+        return [
+            entity.unique_id
+            for entity in er.async_entries_for_config_entry(
+                entity_registry, config_entry.entry_id
+            )
+            if entity.domain == "event" and entity.config_subentry_id == vehicle_id
+        ]
+
+    assert list_events() == [f"{vehicle_id}_fill_suggestion"]
+    count = len(entity_registry.entities)
+    subentry = config_entry.subentries[vehicle_id]
+    hass.config_entries.async_update_subentry(
+        config_entry, subentry, data={**subentry.data, "energy_type": "electricity"}
+    )
+    await hass.async_block_till_done()
+    assert list_events() == [f"{vehicle_id}_charge_suggestion"]
+    # The sensors stay the same.
+    assert len(entity_registry.entities) == count
+
+
 async def test_archive_change_and_remove(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,

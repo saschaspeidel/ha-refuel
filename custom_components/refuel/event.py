@@ -47,9 +47,8 @@ class SuggestionEvent(EventEntity):
     def __init__(self, vehicle: Vehicle) -> None:
         """Initialize the entity."""
         self._vehicle_id = vehicle.vehicle_id
-        key = "charge_suggestion" if vehicle.can_charge else "fill_suggestion"
-        self._attr_translation_key = key
-        self._attr_unique_id = f"{vehicle.vehicle_id}_{key}"
+        self._attr_translation_key = vehicle.suggestion_key
+        self._attr_unique_id = f"{vehicle.vehicle_id}_{vehicle.suggestion_key}"
         # The device itself is created during the setup of the config entry.
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, vehicle.vehicle_id)})
 
