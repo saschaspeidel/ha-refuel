@@ -5,11 +5,11 @@ history of all your vehicles and turns it into sensors for consumption and costs
 Everything is stored locally in Home Assistant and is part of its backups.
 
 > [!NOTE]
-> Refuel is in development. You can import, export and evaluate a log. Adding
-> single entries follows with a page of its own.
+> Refuel is in development. Suggestions for charging sessions are planned.
 
 ## Features
 
+- A page in the sidebar, made for phones, to add entries and look at charts
 - Any number of vehicles with petrol, diesel, LPG, CNG, hydrogen or electricity
 - Import of the German CSV export of the iOS app GasManager
 - Export and import of the complete log as CSV
@@ -28,10 +28,25 @@ Home Assistant 2026.10 or newer.
 3. Go to **Settings > Devices & services > Add integration** and choose
    **Refuel**. You can import existing data right away or start with an empty log.
 
+## The page
+
+**Refuel** in the sidebar shows all vehicles, the archived ones folded in.
+
+- The plus adds a refuelling or charge, a car wash or a tyre change. Tap an entry to
+  change or delete it.
+- Enter two of quantity, price and total, the third is calculated.
+- **Evaluation** shows costs, distance, price and consumption for the last twelve
+  months, a single year or all years. Every chart can also be shown as a table.
+- **Overview** adds up all vehicles. L, kg and kWh stay separate.
+
+Every user of Home Assistant can see and change the log. Only administrators can add
+or change vehicles and import files. If a user should not see the page, hide it in
+their sidebar; this does not restrict access.
+
 ## Vehicles
 
-Use **Add vehicle** on the page of the integration. The gear next to a vehicle
-changes it.
+Add and change vehicles on the Refuel page, or on the page of the integration under
+**Settings > Devices & services**, where you can also delete them.
 
 | Setting | Meaning |
 | --- | --- |
@@ -46,18 +61,19 @@ Deleting a vehicle also deletes its log. Export it first if you may need it agai
 
 ## Import
 
-Open **Configure** on the page of the integration and choose **Import a file**.
+Choose **Import** on the Refuel page, or **Configure** on the page of the integration.
 
 - You choose which vehicles to import and assign them to new or existing ones.
   The next import recognises them.
 - Entries with the same vehicle, date, odometer and type exist only once, so you
-  can import a newer export at any time.
+  can import a newer export at any time. An entry comes back if you have deleted it
+  or changed its date or odometer, and the file still contains the old one.
 - GasManager writes kWh for every vehicle, so you choose the energy type yourself.
 - Before anything is saved you see the totals, to compare them with your app.
 
 ## Export
 
-Open **Configure** and choose **Export the log**, for all or for some vehicles.
+Use the export button of a vehicle, or **Export all** in the list of vehicles.
 The file contains all entries and vehicle details. Refuel imports it again
 without loss.
 
@@ -94,7 +110,9 @@ is one too. What was filled in between, corrected by the difference of the level
 is divided by the distance.
 
 The consumption of a single charge is misleading if the car was not really charged
-to 100 % but is marked as full. Over longer distances this evens out.
+to 100 % but is marked as full. Over longer distances this evens out. So the page
+shows the consumption of a single charge only if the battery level was recorded for
+it and for the charge before. The chart shows averages over at least 1,000 km.
 
 ## Limitations
 
@@ -112,7 +130,11 @@ the log. Then remove the folder `custom_components/refuel` and restart.
 ```sh
 pip install -r requirements_test.txt
 ruff format . && ruff check . && mypy custom_components/refuel && pytest
+node --test tests/frontend/*.test.mjs
 ```
+
+The page consists of plain JavaScript modules in `custom_components/refuel/frontend`.
+There is no build step. Restart Home Assistant to load changes.
 
 ## License
 

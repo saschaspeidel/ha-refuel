@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from typing import Any, override
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -26,6 +26,13 @@ type RefuelStore = Store[dict[str, list[dict[str, Any]]]]
 def get_store(hass: HomeAssistant) -> RefuelStore:
     """Return the store that holds the log entries."""
     return Store(hass, STORAGE_VERSION, STORAGE_KEY)
+
+
+@callback
+def async_get_coordinator(hass: HomeAssistant) -> RefuelCoordinator | None:
+    """Return the coordinator if the integration is running."""
+    entries: list[RefuelConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
+    return entries[0].runtime_data if entries else None
 
 
 class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
@@ -64,16 +71,21 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
 
     def _calculate(self) -> dict[str, VehicleStatistics]:
         """Calculate the figures of all vehicles."""
+        entries = self.entries_by_vehicle()
+        return {
+            vehicle_id: calculate_statistics(vehicle, entries[vehicle_id])
+            for vehicle_id, vehicle in self.vehicles.items()
+        }
+
+    def entries_by_vehicle(self) -> dict[str, list[LogEntry]]:
+        """Return the log entries of every vehicle."""
         entries: dict[str, list[LogEntry]] = {
             vehicle_id: [] for vehicle_id in self.vehicles
         }
         for entry in self.entries:
             if entry.vehicle_id in entries:
                 entries[entry.vehicle_id].append(entry)
-        return {
-            vehicle_id: calculate_statistics(vehicle, entries[vehicle_id])
-            for vehicle_id, vehicle in self.vehicles.items()
-        }
+        return entries
 
     def without_known(self, candidates: Iterable[LogEntry]) -> list[LogEntry]:
         """Return the candidates that are not in the log yet.
@@ -94,6 +106,21 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
     async def async_add_entries(self, entries: Iterable[LogEntry]) -> None:
         """Add entries to the log."""
         await self._async_replace_entries([*self.entries, *entries])
+
+    async def async_update_entry(self, changed: LogEntry) -> None:
+        """Replace the entry that has the same ID."""
+        await self._async_replace_entries(
+            [
+                changed if entry.entry_id == changed.entry_id else entry
+                for entry in self.entries
+            ]
+        )
+
+    async def async_delete_entry(self, entry_id: str) -> None:
+        """Delete an entry from the log."""
+        await self._async_replace_entries(
+            [entry for entry in self.entries if entry.entry_id != entry_id]
+        )
 
     async def async_purge_removed_vehicles(self) -> None:
         """Delete the log of vehicles that were removed since the setup."""

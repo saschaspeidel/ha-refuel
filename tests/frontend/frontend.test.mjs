@@ -1,0 +1,124 @@
+/** Tests of the parts of the page that work without a browser. */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { createScale } from "../../custom_components/refuel/frontend/charts.js";
+import {
+  createBuckets,
+  findOdometerConflict,
+  sumMonths,
+} from "../../custom_components/refuel/frontend/data.js";
+import { Formatter, parseNumber } from "../../custom_components/refuel/frontend/format.js";
+import { TRANSLATIONS } from "../../custom_components/refuel/frontend/strings.js";
+
+const createMonth = (month, distance) => ({
+  month,
+  distance,
+  quantity: 10,
+  energy_cost: 20,
+  distance_cost: 20,
+  car_wash_cost: 0,
+  tyre_change_cost: 0,
+});
+
+test("numbers are read with comma and point", () => {
+  for (const [text, expected] of [
+    ["", null],
+    ["1,799", 1.799],
+    ["1.799", 1.799],
+    ["1.234,5", 1234.5],
+    ["1,234.5", 1234.5],
+    ["1.234.567", 1234567],
+    ["12 345", 12345],
+    ["0", 0],
+  ]) {
+    assert.equal(parseNumber(text), expected, text);
+  }
+  for (const text of ["abc", "-5", "1,2,3", "12.34,5", "5 km", "1e5"]) {
+    assert.ok(Number.isNaN(parseNumber(text)), text);
+  }
+});
+
+test("odometer readings can have thousands separators", () => {
+  assert.equal(parseNumber("12.345", true), 12345);
+  assert.equal(parseNumber("12,5", true), 12.5);
+});
+
+test("numbers and dates follow the user profile", () => {
+  const create = (locale) => new Formatter({ language: "de", ...locale }, "EUR");
+  const german = create({ number_format: "language", date_format: "language" });
+  assert.equal(german.number(1234.5, 1), "1.234,5");
+  assert.equal(german.input(1234.5), "1234,5");
+  assert.equal(german.date("2026-05-04"), "04.05.2026");
+  assert.equal(german.unit(null, "km"), "–");
+  const other = create({ number_format: "comma_decimal", date_format: "YMD" });
+  assert.equal(other.number(1234.5, 1), "1,234.5");
+  assert.equal(other.date("2026-05-04"), "2026.05.04");
+});
+
+test("what is written into a field can be read again", () => {
+  for (const number_format of ["comma_decimal", "decimal_comma", "space_comma", "none"]) {
+    const format = new Formatter({ language: "de", number_format }, "EUR");
+    assert.equal(parseNumber(format.input(12345.678)), 12345.678);
+    assert.equal(parseNumber(format.input(12345), true), 12345);
+  }
+});
+
+test("bars cover months without entries", () => {
+  const vehicle = { months: [createMonth("2025-12", 100), createMonth("2026-02", 300)] };
+  const recent = createBuckets([vehicle], "recent", "2026-03");
+  assert.equal(recent.length, 12);
+  assert.equal(recent[0].key, "2025-04");
+  assert.equal(recent.at(-1).key, "2026-03");
+  assert.equal(sumMonths(recent).distance, 400);
+  assert.equal(sumMonths(recent).cost_per_km, 0.1);
+
+  const year = createBuckets([vehicle], "2026", "2026-03");
+  assert.deepEqual([year[0].key, year.at(-1).key], ["2026-01", "2026-12"]);
+  assert.equal(sumMonths(year).distance, 300);
+  const years = createBuckets([vehicle], "all", "2026-03");
+  assert.deepEqual(years.map(({ key }) => key), ["2025", "2026"]);
+});
+
+test("the last months of an archived vehicle end with its log", () => {
+  const vehicle = { archived: true, months: [createMonth("2019-01", 100)] };
+  const buckets = createBuckets([vehicle], "recent", "2026-03");
+  assert.deepEqual([buckets[0].key, buckets.at(-1).key], ["2018-02", "2019-01"]);
+});
+
+test("odometer readings that contradict the date are found", () => {
+  const entries = [
+    { entry_id: "b", date: "2026-02-01", odometer: 200 },
+    { entry_id: "w", date: "2026-01-15", odometer: null },
+    { entry_id: "a", date: "2026-01-01", odometer: 100 },
+  ];
+  assert.equal(findOdometerConflict(entries, "2026-01-10", 150), null);
+  assert.equal(findOdometerConflict(entries, "2026-01-10", 250).entry_id, "b");
+  assert.equal(findOdometerConflict(entries, "2026-03-01", 150).entry_id, "b");
+  assert.equal(findOdometerConflict(entries, "2026-03-01", 150, "b"), null);
+});
+
+test("axes have round numbers that include all values", () => {
+  for (const [min, max, fromZero] of [
+    [0, 0, true],
+    [0.38, 0.63, false],
+    [5, 5, false],
+    [3, 2834, true],
+    [0, 0.0871, true],
+    [6.1, 8.9, false],
+  ]) {
+    const scale = createScale(min, max, fromZero);
+    assert.ok(scale.min <= min && scale.max >= max && scale.max > scale.min);
+    assert.ok(scale.ticks.length >= 2 && scale.ticks.length <= 6, String(scale.ticks));
+  }
+});
+
+test("both languages have the same texts with the same placeholders", () => {
+  const { en, de } = TRANSLATIONS;
+  assert.deepEqual(Object.keys(de), Object.keys(en));
+  const placeholders = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
+  for (const key of Object.keys(en)) {
+    assert.deepEqual(placeholders(de[key]), placeholders(en[key]), key);
+  }
+});

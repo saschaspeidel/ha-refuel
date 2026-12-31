@@ -25,6 +25,7 @@ jobs:
       - run: ruff check .
       - run: mypy custom_components/refuel
       - run: pytest
+      - run: node --test tests/frontend/*.test.mjs
 
   hassfest:
     name: Home Assistant validation

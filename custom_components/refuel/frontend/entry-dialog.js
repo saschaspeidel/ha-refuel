@@ -1,0 +1,320 @@
+/**
+ * Dialog that adds, changes and deletes a log entry.
+ *
+ * Author: Sascha Speidel
+ * Created: 2026-12-31
+ */
+
+import { findOdometerConflict, findPreviousOdometer } from "./data.js";
+import { createField, createSegments, describeError, numberInput, openDialog } from "./dialog.js";
+import { h } from "./dom.js";
+import { parseNumber, toIsoDate } from "./format.js";
+
+const ENERGY = "energy";
+
+/**
+ * @param {object} context Common tools of the page: root, t, format, callWS.
+ * @param {object} vehicle
+ * @param {object|null} entry The entry to change, or null for a new one.
+ */
+export function openEntryDialog(context, vehicle, entry = null) {
+  const { t, format } = context;
+  const isElectric = vehicle.energy_type === "electricity";
+  const { dialog, form } = openDialog(
+    context.root,
+    `${vehicle.name}: ${t(entry ? "edit_entry" : "add_entry")}`,
+    t,
+  );
+
+  let entryType = entry?.entry_type ?? ENERGY;
+  // Batteries are rarely charged completely, tanks usually are.
+  let isFull = entry ? entry.is_full || entry.level_after === 100 : !isElectric;
+  if (entry && entry.level_after !== null && entry.level_after < 100) {
+    isFull = false;
+  }
+
+  const date = createField(
+    t("date"),
+    h("input", { type: "date", value: entry?.date ?? toIsoDate(new Date()) }),
+  );
+  const odometer = createField(
+    `${t("odometer")} (km)`,
+    numberInput(format.input(entry?.odometer)),
+  );
+  const quantity = createField(
+    `${t("quantity")} (${vehicle.quantity_unit})`,
+    numberInput(format.input(entry?.quantity)),
+  );
+  const unitPrice = createField(
+    t("unit_price", { unit: vehicle.quantity_unit }),
+    numberInput(format.input(entry?.unit_price)),
+  );
+  const cost = createField(
+    `${t("cost")} (${format.currency})`,
+    numberInput(format.input(entry?.cost)),
+  );
+  const level = createField(
+    `${t("level")} (%)`,
+    numberInput(entry?.level_after === 100 ? "" : format.input(entry?.level_after)),
+    t(vehicle.capacity === null ? "level_hint_capacity" : "level_hint"),
+  );
+  const comment = createField(
+    t("comment"),
+    h("input", { type: "text", autocomplete: "off", value: entry?.comment ?? "" }),
+  );
+  const numbers = h(
+    "div",
+    { class: "columns" },
+    quantity.element,
+    unitPrice.element,
+  );
+  const tank = h(
+    "fieldset",
+    {},
+    h("legend", {}, t(isElectric ? "battery_after" : "tank_after")),
+    createSegments(
+      "full",
+      [
+        ["yes", t("full")],
+        ["no", t("partial")],
+      ],
+      isFull ? "yes" : "no",
+      (value) => {
+        isFull = value === "yes";
+        update();
+      },
+    ),
+    level.element,
+  );
+  const message = h("p", { class: "error", role: "alert", hidden: true });
+  const saveButton = h("button", { type: "submit", class: "primary" }, t("save"));
+
+  function update() {
+    const isEnergy = entryType === ENERGY;
+    numbers.hidden = !isEnergy;
+    tank.hidden = !isEnergy;
+    level.element.hidden = isFull;
+    cost.setHint(isEnergy ? t("cost_hint") : null);
+    updateOdometerHint();
+  }
+
+  /** Show the previous reading, the distance, or that something does not fit. */
+  function updateOdometerHint() {
+    const day = date.input.value;
+    const value = parseNumber(odometer.input.value, true);
+    const previous = day ? findPreviousOdometer(vehicle, day, entry?.entry_id) : null;
+    if (value === null || Number.isNaN(value)) {
+      odometer.setHint(
+        previous === null
+          ? null
+          : t("odometer_previous", { value: format.unit(previous, "km") }),
+      );
+      return;
+    }
+    const conflict = day
+      ? findOdometerConflict(vehicle.entries, day, value, entry?.entry_id)
+      : null;
+    if (conflict) {
+      odometer.setHint(
+        t("odometer_conflict", {
+          date: format.date(conflict.date),
+          value: format.unit(conflict.odometer, "km"),
+        }),
+        true,
+      );
+    } else {
+      odometer.setHint(
+        previous === null || value < previous
+          ? null
+          : t("odometer_distance", { value: format.unit(value - previous, "km") }),
+      );
+    }
+  }
+
+  connectAmounts(quantity.input, unitPrice.input, cost.input, format, () => entryType === ENERGY);
+  date.input.addEventListener("input", updateOdometerHint);
+  odometer.input.addEventListener("input", updateOdometerHint);
+
+  /** Return the entry as entered, or null after marking the invalid fields. */
+  function readEntry() {
+    let firstInvalid = null;
+    const fail = (field, key) => {
+      field.setError(t(key));
+      firstInvalid ??= field;
+    };
+    const read = (field, { isRequired = false, isWhole = false } = {}) => {
+      field.setError(null);
+      const value = parseNumber(field.input.value, isWhole);
+      if (Number.isNaN(value)) {
+        fail(field, "invalid_number");
+      } else if (value === null && isRequired) {
+        fail(field, "required");
+      }
+      return value;
+    };
+    const isEnergy = entryType === ENERGY;
+    const values = {
+      vehicle_id: vehicle.vehicle_id,
+      entry_type: entryType,
+      date: date.input.value,
+      comment: comment.input.value.trim() || null,
+    };
+    date.setError(null);
+    if (!values.date) {
+      fail(date, "invalid_date");
+    }
+    values.odometer = read(odometer, { isRequired: isEnergy, isWhole: true });
+    if (isEnergy) {
+      values.quantity = read(quantity, { isRequired: true });
+      values.unit_price = read(unitPrice);
+    }
+    values.cost = read(cost, { isRequired: true });
+    if (isEnergy) {
+      if (values.unit_price === null && values.quantity) {
+        values.unit_price = round(values.cost / values.quantity, 3);
+      }
+      Object.assign(values, readLevel(read, fail));
+    }
+    firstInvalid?.input.focus();
+    return firstInvalid ? null : values;
+  }
+
+  function readLevel(read, fail) {
+    if (isFull) {
+      // Imported charges are marked as full without being it. Only what is entered
+      // here is reliable, so it is stored as a level.
+      const wasOnlyMarked = entry?.is_full && entry.level_after === null;
+      return { is_full: true, level_after: isElectric && !wasOnlyMarked ? 100 : null };
+    }
+    const value = read(level);
+    if (value > 100) {
+      fail(level, "invalid_level");
+    }
+    return { is_full: value === 100, level_after: value };
+  }
+
+  /** Run a command and close the dialog, or show what went wrong. */
+  async function run(command) {
+    const buttons = [...form.querySelectorAll("button")];
+    buttons.forEach((button) => (button.disabled = true));
+    message.hidden = true;
+    try {
+      await context.callWS(command);
+      dialog.close();
+    } catch (error) {
+      message.textContent = describeError(error, t);
+      message.hidden = false;
+      buttons.forEach((button) => (button.disabled = false));
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const values = readEntry();
+    if (values) {
+      run({
+        type: "refuel/entry/save",
+        ...(entry && { entry_id: entry.entry_id }),
+        entry: values,
+      });
+    }
+  });
+
+  form.append(
+    createSegments(
+      "type",
+      [
+        [ENERGY, t(isElectric ? "charge" : "refuel")],
+        ["car_wash", t("car_wash")],
+        ["tyre_change", t("tyre_change")],
+      ],
+      entryType,
+      (value) => {
+        entryType = value;
+        update();
+      },
+    ),
+    h("div", { class: "columns" }, date.element, odometer.element),
+    numbers,
+    cost.element,
+    tank,
+    comment.element,
+    message,
+    h(
+      "footer",
+      {},
+      entry &&
+        createDeleteButton(t, () =>
+          run({ type: "refuel/entry/delete", entry_id: entry.entry_id }),
+        ),
+      saveButton,
+    ),
+  );
+  update();
+}
+
+/** Create a button that has to be pressed twice. */
+function createDeleteButton(t, onconfirm) {
+  let isArmed = false;
+  const button = h(
+    "button",
+    {
+      type: "button",
+      class: "danger",
+      onclick: () => {
+        if (isArmed) {
+          onconfirm();
+          return;
+        }
+        isArmed = true;
+        button.textContent = t("delete_confirm");
+      },
+      onblur: () => {
+        isArmed = false;
+        button.textContent = t("delete");
+      },
+    },
+    t("delete"),
+  );
+  return button;
+}
+
+/**
+ * Calculate one amount from the other two.
+ *
+ * This is the one that was not entered. If all were entered, a new total changes the
+ * price and anything else changes the total, because the quantity was measured.
+ */
+function connectAmounts(quantity, unitPrice, cost, format, isActive) {
+  const read = (input) => parseNumber(input.value);
+  const calculate = new Map([
+    [cost, () => round(read(quantity) * read(unitPrice), 2)],
+    [unitPrice, () => round(read(cost) / read(quantity), 3)],
+    [quantity, () => round(read(cost) / read(unitPrice), 2)],
+  ]);
+  const inputs = [...calculate.keys()];
+  const entered = new Set(inputs.filter((input) => input.value));
+  for (const input of inputs) {
+    input.addEventListener("input", () => {
+      if (!input.value) {
+        entered.delete(input);
+        return;
+      }
+      entered.add(input);
+      if (!isActive() || entered.size < 2) {
+        return;
+      }
+      const target =
+        inputs.find((other) => !entered.has(other)) ?? (input === cost ? unitPrice : cost);
+      const value = calculate.get(target)();
+      if (Number.isFinite(value)) {
+        target.value = format.input(value);
+        entered.delete(target);
+      }
+    });
+  }
+}
+
+function round(value, digits) {
+  return Number(value.toFixed(digits));
+}

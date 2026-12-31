@@ -11,11 +11,14 @@ from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
 )
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_UPDATED
 from .coordinator import RefuelConfigEntry, RefuelCoordinator, get_store
 from .export import async_setup_export
+from .panel import async_register_panel, async_remove_panel, async_setup_panel
+from .websocket import async_setup_websocket
 
 PLATFORMS = [Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -24,6 +27,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up what does not depend on the config entry."""
     async_setup_export(hass)
+    async_setup_websocket(hass)
+    await async_setup_panel(hass)
     return True
 
 
@@ -37,16 +42,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bo
 
     _async_update_devices(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_register_panel(hass)
+
+    @callback
+    def async_send_update() -> None:
+        """Tell open pages about the current log."""
+        async_dispatcher_send(hass, SIGNAL_UPDATED, coordinator)
+
+    entry.async_on_unload(coordinator.async_add_listener(async_send_update))
+    async_send_update()
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    # Every change of a vehicle reloads the config entry. The page stays registered
+    # meanwhile, otherwise it would close while somebody is using it.
+    if unloaded and entry.disabled_by:
+        async_remove_panel(hass)
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:
     """Delete the log together with the config entry."""
+    async_remove_panel(hass)
     await get_store(hass).async_remove()
 
 
