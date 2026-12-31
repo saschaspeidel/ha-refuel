@@ -8,22 +8,32 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable
+from dataclasses import replace
+from datetime import datetime
 from typing import Any, override
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_ZONE
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (
+    CONF_PRICE,
     DOMAIN,
     LOGGER,
+    SIGNAL_SUGGESTED,
     STORAGE_KEY,
+    STORAGE_KEY_CHARGING,
     STORAGE_KEY_PICTURES,
     STORAGE_VERSION,
     SUBENTRY_TYPE_VEHICLE,
+    SUBENTRY_TYPE_ZONE_PRICE,
 )
-from .models import LogEntry, Vehicle
+from .models import ChargeSession, ChargeSuggestion, LogEntry, Vehicle
 from .statistics import VehicleStatistics, calculate_statistics
 
 type RefuelConfigEntry = ConfigEntry[RefuelCoordinator]
@@ -43,11 +53,26 @@ def get_picture_store(hass: HomeAssistant) -> Store[dict[str, str]]:
     return Store(hass, STORAGE_VERSION, STORAGE_KEY_PICTURES)
 
 
+def get_charging_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
+    """Return the store that holds the suggestions and the running charges."""
+    return Store(hass, STORAGE_VERSION, STORAGE_KEY_CHARGING)
+
+
 @callback
 def async_get_coordinator(hass: HomeAssistant) -> RefuelCoordinator | None:
     """Return the coordinator if the integration is running."""
     entries: list[RefuelConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
     return entries[0].runtime_data if entries else None
+
+
+@callback
+def async_require_coordinator(hass: HomeAssistant) -> RefuelCoordinator:
+    """Return the coordinator for an action, which fails if there is none."""
+    if (coordinator := async_get_coordinator(hass)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+    return coordinator
 
 
 class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
@@ -65,9 +90,19 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         )
         self._store = get_store(hass)
         self._picture_store = get_picture_store(hass)
+        self._charging_store = get_charging_store(hass)
         self.entries: list[LogEntry] = []
         # JPEG files as base64 by vehicle ID.
         self.pictures: dict[str, str] = {}
+        self.suggestions: list[ChargeSuggestion] = []
+        # Running charges by vehicle ID.
+        self.sessions: dict[str, ChargeSession] = {}
+        # Prices by the entity ID of the zone.
+        self.zone_prices: dict[str, float] = {
+            subentry.data[CONF_ZONE]: subentry.data[CONF_PRICE]
+            for subentry in config_entry.subentries.values()
+            if subentry.subentry_type == SUBENTRY_TYPE_ZONE_PRICE
+        }
         # Vehicles as they were when the config entry was set up. The config
         # entry is reloaded whenever they change.
         self.vehicles = {
@@ -82,6 +117,14 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         if stored := await self._store.async_load():
             self.entries = [LogEntry.from_dict(entry) for entry in stored["entries"]]
         self.pictures = await self._picture_store.async_load() or {}
+        if charging := await self._charging_store.async_load():
+            self.suggestions = [
+                ChargeSuggestion.from_dict(item) for item in charging["suggestions"]
+            ]
+            self.sessions = {
+                vehicle_id: ChargeSession.from_dict(session)
+                for vehicle_id, session in charging["sessions"].items()
+            }
 
     @override
     async def _async_update_data(self) -> dict[str, VehicleStatistics]:
@@ -105,6 +148,19 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
             if entry.vehicle_id in entries:
                 entries[entry.vehicle_id].append(entry)
         return entries
+
+    @callback
+    def async_get_vehicle_id(self, device_id: str) -> str:
+        """Return the vehicle of a device, for an action."""
+        device = dr.async_get(self.hass).async_get(device_id)
+        vehicle_id = device.config_subentry_id if device else None
+        if vehicle_id is None or vehicle_id not in self.vehicles:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="unknown_vehicle",
+                translation_placeholders={"device_id": device_id},
+            )
+        return vehicle_id
 
     def without_known(self, candidates: Iterable[LogEntry]) -> list[LogEntry]:
         """Return the candidates that are not in the log yet.
@@ -155,13 +211,97 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         await self._picture_store.async_save(pictures)
         self.async_update_listeners()
 
+    def find_overlapping_suggestion(
+        self, vehicle_id: str, start: datetime, end: datetime
+    ) -> ChargeSuggestion | None:
+        """Return the suggestion for a charge of the same vehicle at that time."""
+        for suggestion in self.suggestions:
+            if (
+                suggestion.vehicle_id == vehicle_id
+                and suggestion.start <= end
+                and suggestion.end >= start
+            ):
+                return suggestion
+        return None
+
+    async def async_add_suggestion(self, suggestion: ChargeSuggestion) -> None:
+        """Add a suggestion and tell automations about it."""
+        self.suggestions = [*self.suggestions, suggestion]
+        await self.async_save_charging()
+        async_dispatcher_send(self.hass, SIGNAL_SUGGESTED, suggestion)
+
+    async def async_update_suggestion(self, changed: ChargeSuggestion) -> None:
+        """Replace the suggestion that has the same ID."""
+        self.suggestions = [
+            changed if item.suggestion_id == changed.suggestion_id else item
+            for item in self.suggestions
+        ]
+        await self.async_save_charging()
+
+    async def async_delete_suggestion(self, suggestion_id: str) -> None:
+        """Delete a suggestion that was confirmed or dismissed."""
+        self.suggestions = [
+            item for item in self.suggestions if item.suggestion_id != suggestion_id
+        ]
+        await self.async_save_charging()
+
+    async def async_add_detected(self, detected: ChargeSuggestion) -> None:
+        """Suggest a charge that the entities of the car have shown.
+
+        An automation can have been faster. What it entered is more accurate than
+        what the car tells, so only the gaps are filled.
+        """
+        existing = self.find_overlapping_suggestion(
+            detected.vehicle_id, detected.start, detected.end
+        )
+        if existing is None:
+            await self.async_add_suggestion(detected)
+            return
+        gaps = {
+            name: getattr(detected, name)
+            for name in ("odometer", "unit_price", "level_before", "level_after")
+            if getattr(existing, name) is None
+        }
+        if existing.quantity is None:
+            gaps |= {
+                "quantity": detected.quantity,
+                "is_estimated": detected.is_estimated,
+            }
+        await self.async_update_suggestion(
+            replace(
+                existing,
+                **gaps,
+                start=min(existing.start, detected.start),
+                end=max(existing.end, detected.end),
+            )
+        )
+
+    async def async_save_charging(self) -> None:
+        """Save suggestions and running charges, and update open pages."""
+        self.async_update_listeners()
+        await self._charging_store.async_save(
+            {
+                "suggestions": [item.as_dict() for item in self.suggestions],
+                "sessions": {
+                    vehicle_id: session.as_dict()
+                    for vehicle_id, session in self.sessions.items()
+                },
+            }
+        )
+
     async def async_purge_removed_vehicles(self) -> None:
-        """Delete log and picture of vehicles that were removed since the setup."""
+        """Delete all data of vehicles that were removed since the setup."""
         removed = self.vehicles.keys() - self.config_entry.subentries.keys()
         if removed:
             await self._async_replace_entries(
                 [entry for entry in self.entries if entry.vehicle_id not in removed]
             )
+            self.suggestions = [
+                item for item in self.suggestions if item.vehicle_id not in removed
+            ]
+            for vehicle_id in removed:
+                self.sessions.pop(vehicle_id, None)
+            await self.async_save_charging()
         if removed & self.pictures.keys():
             await self._async_replace_pictures(
                 {

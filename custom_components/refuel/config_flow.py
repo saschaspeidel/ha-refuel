@@ -14,7 +14,9 @@ from typing import Any, override
 import probatio
 
 from homeassistant.components.file_upload import process_uploaded_file
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
@@ -25,10 +27,19 @@ from homeassistant.config_entries import (
     OptionsFlow,
     SubentryFlowResult,
 )
-from homeassistant.const import CONF_NAME, UnitOfLength
+from homeassistant.const import (
+    ATTR_FRIENDLY_NAME,
+    CONF_NAME,
+    CONF_ZONE,
+    Platform,
+    UnitOfLength,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
+    EntityWithDeviceFilterSelectorConfig,
     FileSelector,
     FileSelectorConfig,
     NumberSelector,
@@ -45,12 +56,18 @@ from homeassistant.util.ulid import ulid_now
 from .const import (
     CONF_ARCHIVED,
     CONF_CAPACITY,
+    CONF_CHARGING_ENTITY,
     CONF_ENERGY_TYPE,
     CONF_IMPORT_NAME,
     CONF_INITIAL_ODOMETER,
+    CONF_LEVEL_ENTITY,
     CONF_LICENSE_PLATE,
+    CONF_LOCATION_ENTITY,
+    CONF_ODOMETER_ENTITY,
+    CONF_PRICE,
     DOMAIN,
     SUBENTRY_TYPE_VEHICLE,
+    SUBENTRY_TYPE_ZONE_PRICE,
 )
 from .coordinator import RefuelConfigEntry
 from .export import async_create_download_url, create_file_name
@@ -105,6 +122,42 @@ VEHICLE_SCHEMA = IMPORTED_VEHICLE_SCHEMA.extend(
                 mode=NumberSelectorMode.BOX,
                 unit_of_measurement=UnitOfLength.KILOMETERS,
             )
+        ),
+    }
+)
+
+
+def _entity_selector(
+    *domains: str, device_class: SensorDeviceClass | None = None
+) -> EntitySelector:
+    """Return a selector for one entity."""
+    entity_filter = EntityWithDeviceFilterSelectorConfig(domain=list(domains))
+    if device_class is not None:
+        entity_filter["device_class"] = device_class.value
+    return EntitySelector(EntitySelectorConfig(filter=[entity_filter]))
+
+
+CAR_ENTITIES_SCHEMA = probatio.Schema(
+    {
+        probatio.Optional(CONF_CHARGING_ENTITY): _entity_selector(
+            Platform.BINARY_SENSOR, Platform.SENSOR
+        ),
+        probatio.Optional(CONF_LEVEL_ENTITY): _entity_selector(
+            Platform.SENSOR, device_class=SensorDeviceClass.BATTERY
+        ),
+        probatio.Optional(CONF_ODOMETER_ENTITY): _entity_selector(
+            Platform.SENSOR, device_class=SensorDeviceClass.DISTANCE
+        ),
+        probatio.Optional(CONF_LOCATION_ENTITY): _entity_selector(
+            Platform.DEVICE_TRACKER
+        ),
+    }
+)
+ZONE_PRICE_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_ZONE): _entity_selector("zone"),
+        probatio.Required(CONF_PRICE): NumberSelector(
+            NumberSelectorConfig(min=0, step="any", mode=NumberSelectorMode.BOX)
         ),
     }
 )
@@ -171,7 +224,10 @@ class RefuelConfigFlow(ConfigFlow, domain=DOMAIN):
         cls, config_entry: ConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
         """Return the supported subentries."""
-        return {SUBENTRY_TYPE_VEHICLE: VehicleSubentryFlow}
+        return {
+            SUBENTRY_TYPE_VEHICLE: VehicleSubentryFlow,
+            SUBENTRY_TYPE_ZONE_PRICE: ZonePriceSubentryFlow,
+        }
 
     @override
     async def async_step_user(
@@ -215,6 +271,10 @@ class RefuelConfigFlow(ConfigFlow, domain=DOMAIN):
 class VehicleSubentryFlow(ConfigSubentryFlow):
     """Add or change a vehicle."""
 
+    def __init__(self) -> None:
+        """Initialize the flow."""
+        self._data: dict[str, Any] = {}
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
@@ -223,7 +283,8 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             data, errors = _clean_vehicle_input(user_input)
             if not errors:
-                return self.async_create_entry(title=_vehicle_title(data), data=data)
+                self._data = data
+                return await self._async_continue({})
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(VEHICLE_SCHEMA, user_input),
@@ -241,16 +302,107 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
             if not errors:
                 if import_name := subentry.data.get(CONF_IMPORT_NAME):
                     data[CONF_IMPORT_NAME] = import_name
-                # The update listener reloads the config entry.
-                return self.async_update_and_abort(
-                    self._get_entry(), subentry, title=_vehicle_title(data), data=data
-                )
+                self._data = data
+                return await self._async_continue(subentry.data)
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
                 VEHICLE_SCHEMA, user_input or subentry.data
             ),
             errors=errors,
+        )
+
+    async def _async_continue(self, previous: Mapping[str, Any]) -> SubentryFlowResult:
+        """Ask for the entities of an electric car, or finish."""
+        if self._data[CONF_ENERGY_TYPE] != EnergyType.ELECTRICITY:
+            return self._async_finish()
+        if self._data[CONF_ARCHIVED]:
+            # Nobody drives it any more, but it could come back.
+            self._data |= {
+                key: previous[key]
+                for key in CAR_ENTITIES_SCHEMA.schema
+                if key in previous
+            }
+            return self._async_finish()
+        return self.async_show_form(
+            step_id="charging",
+            data_schema=self.add_suggested_values_to_schema(
+                CAR_ENTITIES_SCHEMA, previous
+            ),
+            last_step=True,
+        )
+
+    async def async_step_charging(
+        self, user_input: dict[str, Any]
+    ) -> SubentryFlowResult:
+        """Link the entities of the car."""
+        self._data |= user_input
+        return self._async_finish()
+
+    @callback
+    def _async_finish(self) -> SubentryFlowResult:
+        """Save the vehicle. The update listener reloads the config entry."""
+        title = _vehicle_title(self._data)
+        if self.source == SOURCE_RECONFIGURE:
+            return self.async_update_and_abort(
+                self._get_entry(),
+                self._get_reconfigure_subentry(),
+                title=title,
+                data=self._data,
+            )
+        return self.async_create_entry(title=title, data=self._data)
+
+
+class ZonePriceSubentryFlow(ConfigSubentryFlow):
+    """Add or change the price at a zone."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a price."""
+        return self._async_handle_step("user", user_input)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Change a price."""
+        return self._async_handle_step("reconfigure", user_input)
+
+    @callback
+    def _async_handle_step(
+        self, step_id: str, user_input: dict[str, Any] | None
+    ) -> SubentryFlowResult:
+        """Show the form or save it. There can be one price per zone."""
+        subentry = (
+            self._get_reconfigure_subentry() if step_id == "reconfigure" else None
+        )
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            zone = user_input[CONF_ZONE]
+            if any(
+                other.subentry_type == SUBENTRY_TYPE_ZONE_PRICE
+                and other.data[CONF_ZONE] == zone
+                and other is not subentry
+                for other in self._get_entry().subentries.values()
+            ):
+                errors[CONF_ZONE] = "zone_has_price"
+            else:
+                state = self.hass.states.get(zone)
+                title = (
+                    state.attributes.get(ATTR_FRIENDLY_NAME, zone) if state else zone
+                )
+                if subentry is None:
+                    return self.async_create_entry(title=title, data=user_input)
+                return self.async_update_and_abort(
+                    self._get_entry(), subentry, title=title, data=user_input
+                )
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(
+                ZONE_PRICE_SCHEMA, user_input or (subentry.data if subentry else None)
+            ),
+            errors=errors,
+            description_placeholders={"currency": self.hass.config.currency},
         )
 
 

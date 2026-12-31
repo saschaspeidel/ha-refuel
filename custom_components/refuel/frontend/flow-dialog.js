@@ -155,7 +155,9 @@ class FlowDialog {
       return { schema, control, field };
     });
     const isVehicle = this.flow.category === "config_subentries";
-    const submitText = isVehicle ? "save" : step.step_id === "confirm" ? "done" : "next";
+    // Only electric cars have a second step, but that is not known before.
+    const isVehicleDone = isVehicle && step.last_step;
+    const submitText = isVehicleDone ? "save" : step.step_id === "confirm" ? "done" : "next";
     this.form.replaceChildren(
       ...renderDescription(text("description")),
       ...this.fields.map(({ field }) => field.element),
@@ -176,7 +178,7 @@ class FlowDialog {
       field.setError(null);
       const value = control.read();
       if (Number.isNaN(value)) {
-        field.setError(t("invalid_number"));
+        field.setError(t(control.errorKey ?? "invalid_number"));
         isValid = false;
       } else if (schema.required && (value === null || value === "")) {
         field.setError(t("required"));
@@ -241,11 +243,50 @@ class FlowDialog {
         read: () => parseNumber(input.value, config.unit_of_measurement === "km"),
       };
     }
+    if (type === "entity") {
+      return this.createEntityInput(schema.name, config, value);
+    }
     if (type === "select") {
       return this.createSelect(schema, config, value);
     }
     const input = h("input", { type: "text", autocomplete: "off", value });
     return { element: input, read: () => input.value.trim() };
+  }
+
+  /** Create an input that suggests the entities that fit. */
+  createEntityInput(name, config, value) {
+    const { states } = this.context.hass;
+    const filters = [config.filter ?? []].flat();
+    const fits = ({ entity_id: entityId, attributes }) =>
+      filters.some(
+        ({ domain, device_class: deviceClass }) =>
+          [domain].flat().includes(entityId.split(".")[0]) &&
+          (!deviceClass || [deviceClass].flat().includes(attributes.device_class)),
+      );
+    const id = `entities-${name}`;
+    const input = h("input", {
+      type: "text",
+      list: id,
+      autocomplete: "off",
+      autocapitalize: "none",
+      spellcheck: "false",
+      placeholder: this.context.t("entity_search"),
+      value,
+    });
+    const options = Object.values(states)
+      .filter(fits)
+      .map((state) =>
+        h("option", { value: state.entity_id }, state.attributes.friendly_name ?? state.entity_id),
+      );
+    return {
+      element: h("span", {}, input, h("datalist", { id }, options)),
+      errorKey: "invalid_entity",
+      read: () => {
+        const text = input.value.trim();
+        // An entity can be missing for a while, so what was saved stays valid.
+        return !text || states[text] || text === value ? text : NaN;
+      },
+    };
   }
 
   createSelect(schema, config, value) {

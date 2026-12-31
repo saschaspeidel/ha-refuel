@@ -78,6 +78,8 @@ export class Formatter {
   constructor(locale, currency) {
     this.language = locale.language;
     this.currency = currency;
+    // Undefined leaves it to the language.
+    this.isHour12 = { 12: true, 24: false }[locale.time_format];
     this.dateOrder = DATE_ORDERS[locale.date_format];
     this.useGrouping = locale.number_format !== "none";
     this.numberLocale =
@@ -153,6 +155,16 @@ export class Formatter {
     return this.dateOrder
       .map((type) => parts.find((part) => part.type === type).value)
       .join(separator);
+  }
+
+  /** Format a moment, in the time zone of the device. */
+  dateTime(date) {
+    const time = new Intl.DateTimeFormat(this.language, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: this.isHour12,
+    }).format(date);
+    return `${this.date(toIsoDate(date))}, ${time}`;
   }
 
   /** Format a month in the format YYYY-MM. */

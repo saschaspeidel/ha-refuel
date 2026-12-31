@@ -5,13 +5,14 @@ history of all your vehicles and turns it into sensors for consumption and costs
 Everything is stored locally in Home Assistant and is part of its backups.
 
 > [!NOTE]
-> Refuel is in development. Suggestions for charging sessions are planned.
+> Refuel is in development and not in HACS yet.
 
 ## Features
 
 - A page in the sidebar, made for phones, to add entries and look at charts
 - Any number of vehicles with petrol, diesel, LPG, CNG, hydrogen or electricity
 - Import of the German CSV export of the iOS app GasManager
+- Suggestions for charges of electric cars, which you only have to confirm
 - Export and import of the complete log as CSV
 - Consumption that also works for partial fills, if the level is known
 - German and English
@@ -61,6 +62,71 @@ Add and change vehicles on the Refuel page, or on the page of the integration un
 
 Deleting a vehicle also deletes its log. Export it first if you may need it again.
 
+## Suggestions for charges
+
+If another integration provides your electric car, Refuel can notice when it was
+charged. It then suggests an entry on the Refuel page. You check it, add what is
+missing and save it, or dismiss it. Nothing gets into the log by itself.
+
+After the details of an electric car, the form asks for its entities:
+
+| Entity | Used for |
+| --- | --- |
+| Charging state | Notices a charge. Binary sensor that is on, or sensor that says `charging`, while the car is charging. For other states create a template binary sensor. Without it there are no suggestions |
+| Battery level | Level before and after. Together with the battery size also the energy |
+| Odometer | Reading during the charge. It also tells charges apart if the car reports late |
+| Location | Fills in the price that is stored for a zone |
+
+The suggestion appears five minutes after the end of the charge, and only if the level
+has risen by at least 2 %. The estimated energy is what reached the battery. Chargers
+measure 5 to 20 % more, so enter their value if you know it.
+
+### Prices at zones
+
+If electricity always costs the same at a place, for example at home, choose **Add
+price at a zone** on the page of the integration under **Settings > Devices &
+services**. Suggestions get this price if the location of the car is known.
+
+### Automations
+
+Every electric car has the event entity **Charge suggestion**. It is triggered by every
+new suggestion. The attributes contain `suggestion_id`, `start`, `end`, `odometer`,
+`quantity`, `is_estimated`, `unit_price`, `level_before`, `level_after` and `comment`.
+
+This automation sends a notification that opens the Refuel page:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.YOUR_CAR_charge_suggestion
+    not_from: unavailable
+    not_to: [unavailable, unknown]
+actions:
+  - action: notify.mobile_app_YOUR_PHONE
+    data:
+      title: Car charged
+      message: Tap to confirm the charge.
+      data:
+        url: /refuel
+        clickAction: /refuel
+```
+
+The action `refuel.suggest_charge` completes a suggestion, for example with the energy
+that your wallbox has measured, or adds one. All values except the vehicle are optional.
+
+```yaml
+action: refuel.suggest_charge
+data:
+  device_id: YOUR_DEVICE_ID
+  suggestion_id: "{{ trigger.to_state.attributes.suggestion_id }}"
+  quantity: "{{ states('sensor.YOUR_WALLBOX_energy') }}"
+  unit_price: 0.3
+```
+
+Without `suggestion_id` it completes the suggestion whose time overlaps with `start` and
+`end`, or adds a new one. An automation can also be faster than the car. Its values then
+stay, and Refuel only fills the gaps.
+
 ## Import
 
 Choose **Import** on the Refuel page, or **Configure** on the page of the integration.
@@ -76,8 +142,8 @@ Choose **Import** on the Refuel page, or **Configure** on the page of the integr
 ## Export
 
 Use the export button of a vehicle, or **Export all** in the list of vehicles.
-The file contains all entries and vehicle details, but no pictures. Refuel imports it
-again without loss.
+The file contains all entries and vehicle details, and Refuel imports it again without
+loss. Pictures, linked entities, prices at zones and open suggestions are not part of it.
 
 For automations there is the action `refuel.export_log`. It returns `file_name`
 and `content`. Without `device_id` it exports all vehicles.

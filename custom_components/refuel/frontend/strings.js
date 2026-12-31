@@ -92,6 +92,14 @@ const en = {
   value: "Value",
   file_choose: "Choose a file",
   please_choose: "Please choose",
+  suggestions: "Charges to confirm",
+  review: "Review",
+  confirm_charge: "Confirm charge",
+  dismiss: "Dismiss",
+  dismiss_confirm: "Really dismiss?",
+  quantity_estimated: "Estimated from the battery level, without losses.",
+  entity_search: "Search by name",
+  invalid_entity: "Choose an entity from the list.",
 };
 
 const de = {
@@ -184,6 +192,14 @@ const de = {
   value: "Wert",
   file_choose: "Datei auswählen",
   please_choose: "Bitte auswählen",
+  suggestions: "Ladungen zum Bestätigen",
+  review: "Prüfen",
+  confirm_charge: "Ladung bestätigen",
+  dismiss: "Verwerfen",
+  dismiss_confirm: "Wirklich verwerfen?",
+  quantity_estimated: "Aus dem Akkustand geschätzt, ohne Ladeverluste.",
+  entity_search: "Nach Name suchen",
+  invalid_entity: "Wähle eine Entität aus der Liste.",
 };
 
 export const TRANSLATIONS = { en, de };

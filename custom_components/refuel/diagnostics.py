@@ -11,10 +11,15 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_IMPORT_NAME, CONF_LICENSE_PLATE
+from .const import CONF_IMPORT_NAME, CONF_LICENSE_PLATE, CONF_LOCATION_ENTITY
 from .coordinator import RefuelConfigEntry
 
-TO_REDACT = {CONF_IMPORT_NAME, CONF_LICENSE_PLATE, CONF_NAME}
+TO_REDACT = {
+    CONF_IMPORT_NAME,
+    CONF_LICENSE_PLATE,
+    CONF_LOCATION_ENTITY,
+    CONF_NAME,
+}
 
 
 async def async_get_config_entry_diagnostics(
@@ -38,6 +43,10 @@ async def async_get_config_entry_diagnostics(
                     for (counted_id, entry_type), count in counts.items()
                     if counted_id == vehicle_id
                 },
+                "suggestions": sum(
+                    item.vehicle_id == vehicle_id for item in coordinator.suggestions
+                ),
+                "is_charging": vehicle_id in coordinator.sessions,
             }
             for vehicle_id in coordinator.vehicles
         ],

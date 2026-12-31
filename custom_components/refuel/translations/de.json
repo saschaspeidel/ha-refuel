@@ -50,11 +50,54 @@
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen."
           }
+        },
+        "charging": {
+          "title": "Ladungen vorschlagen",
+          "description": "Optional. Wähle die Entitäten des Autos aus dessen eigener Integration. Endet eine Ladung, schlägt Refuel einen Eintrag vor, den du bestätigst. Ohne Ladestatus gibt es keine Vorschläge.",
+          "data": {
+            "charging_entity": "Ladestatus",
+            "level_entity": "Akkustand",
+            "odometer_entity": "Kilometerstand",
+            "location_entity": "Standort"
+          },
+          "data_description": {
+            "charging_entity": "Sensor mit dem Zustand charging oder Binärsensor, der während der Ladung an ist.",
+            "level_entity": "Nötig, um die Energiemenge zu schätzen. Dafür muss auch die Akkugröße eingetragen sein.",
+            "location_entity": "Trägt den Preis ein, der für eine Zone hinterlegt ist."
+          }
         }
       },
       "error": {
         "name_required": "Gib einen Namen ein.",
         "energy_type_required": "Wähle eine Antriebsart aus."
+      }
+    },
+    "zone_price": {
+      "entry_type": "Preis an einer Zone",
+      "initiate_flow": {
+        "user": "Preis an einer Zone anlegen",
+        "reconfigure": "Preis an einer Zone ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Preis an einer Zone anlegen",
+          "description": "Vorschläge für Ladungen an dieser Zone bekommen den Preis. Dafür muss der Standort des Autos bekannt sein.",
+          "data": {
+            "zone": "Zone",
+            "price": "Preis pro kWh ({currency})"
+          }
+        },
+        "reconfigure": {
+          "title": "Preis an einer Zone ändern",
+          "description": "Vorschläge für Ladungen an dieser Zone bekommen den Preis. Dafür muss der Standort des Autos bekannt sein.",
+          "data": {
+            "zone": "Zone",
+            "price": "Preis pro kWh ({currency})"
+          }
+        }
+      },
+      "error": {
+        "zone_has_price": "Für diese Zone gibt es schon einen Preis."
       }
     }
   },
@@ -183,6 +226,18 @@
       "tyre_change_cost": {
         "name": "Kosten Reifenwechsel"
       }
+    },
+    "event": {
+      "charge_suggestion": {
+        "name": "Ladevorschlag",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "suggested": "Vorgeschlagen"
+            }
+          }
+        }
+      }
     }
   },
   "services": {
@@ -195,6 +250,52 @@
           "description": "Fahrzeuge, die exportiert werden. Leer lassen, um alle zu exportieren."
         }
       }
+    },
+    "suggest_charge": {
+      "name": "Ladung vorschlagen",
+      "description": "Schlägt eine Ladung für das Tankbuch vor oder ergänzt den Vorschlag für dieselbe Ladung. Bestätigt wird sie auf der Refuel-Seite.",
+      "fields": {
+        "device_id": {
+          "name": "Fahrzeug",
+          "description": "Elektroauto, das geladen wurde."
+        },
+        "suggestion_id": {
+          "name": "Vorschlags-ID",
+          "description": "Vorschlag, der ergänzt wird. Ist sie leer, wird der Vorschlag des Fahrzeugs ergänzt, der sich zeitlich überschneidet, oder ein neuer angelegt."
+        },
+        "start": {
+          "name": "Beginn",
+          "description": "Beginn der Ladung. Standard ist das Ende."
+        },
+        "end": {
+          "name": "Ende",
+          "description": "Ende der Ladung. Standard ist jetzt."
+        },
+        "quantity": {
+          "name": "Energie",
+          "description": "Geladene Energie."
+        },
+        "unit_price": {
+          "name": "Preis pro kWh",
+          "description": "Preis in der Währung von Home Assistant."
+        },
+        "odometer": {
+          "name": "Kilometerstand",
+          "description": "Stand während der Ladung."
+        },
+        "level_before": {
+          "name": "Akkustand davor",
+          "description": "Akkustand vor der Ladung."
+        },
+        "level_after": {
+          "name": "Akkustand danach",
+          "description": "Akkustand nach der Ladung."
+        },
+        "comment": {
+          "name": "Kommentar",
+          "description": "Kommentar für den Eintrag."
+        }
+      }
     }
   },
   "exceptions": {
@@ -203,6 +304,15 @@
     },
     "unknown_vehicle": {
       "message": "Das Gerät {device_id} ist kein Fahrzeug von Refuel."
+    },
+    "cannot_charge": {
+      "message": "Ladungen lassen sich nur für Elektrofahrzeuge vorschlagen, die nicht archiviert sind."
+    },
+    "unknown_suggestion": {
+      "message": "Den Vorschlag gibt es nicht. Vielleicht wurde er schon bestätigt oder verworfen."
+    },
+    "end_before_start": {
+      "message": "Die Ladung endet vor ihrem Beginn."
     }
   }
 }

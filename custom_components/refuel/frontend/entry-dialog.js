@@ -16,51 +16,56 @@ const ENERGY = "energy";
  * @param {object} context Common tools of the page: root, t, format, callWS.
  * @param {object} vehicle
  * @param {object|null} entry The entry to change, or null for a new one.
+ * @param {object|null} suggestion The charge that the new entry confirms.
  */
-export function openEntryDialog(context, vehicle, entry = null) {
+export function openEntryDialog(context, vehicle, entry = null, suggestion = null) {
   const { t, format } = context;
   const isElectric = vehicle.energy_type === "electricity";
   const { dialog, form } = openDialog(
     context.root,
-    `${vehicle.name}: ${t(entry ? "edit_entry" : "add_entry")}`,
+    `${vehicle.name}: ${t(entry ? "edit_entry" : suggestion ? "confirm_charge" : "add_entry")}`,
     t,
   );
 
+  // What the fields show at first.
+  const initial = entry ?? (suggestion && createEntryValues(suggestion));
+
   let entryType = entry?.entry_type ?? ENERGY;
   // Batteries are rarely charged completely, tanks usually are.
-  let isFull = entry ? entry.is_full || entry.level_after === 100 : !isElectric;
-  if (entry && entry.level_after !== null && entry.level_after < 100) {
+  let isFull = initial ? initial.is_full || initial.level_after === 100 : !isElectric;
+  if (initial && initial.level_after !== null && initial.level_after < 100) {
     isFull = false;
   }
 
   const date = createField(
     t("date"),
-    h("input", { type: "date", value: entry?.date ?? toIsoDate(new Date()) }),
+    h("input", { type: "date", value: initial?.date ?? toIsoDate(new Date()) }),
   );
   const odometer = createField(
     `${t("odometer")} (km)`,
-    numberInput(format.input(entry?.odometer)),
+    numberInput(format.input(initial?.odometer)),
   );
   const quantity = createField(
     `${t("quantity")} (${vehicle.quantity_unit})`,
-    numberInput(format.input(entry?.quantity)),
+    numberInput(format.input(initial?.quantity)),
+    suggestion?.is_estimated && t("quantity_estimated"),
   );
   const unitPrice = createField(
     t("unit_price", { unit: vehicle.quantity_unit }),
-    numberInput(format.input(entry?.unit_price)),
+    numberInput(format.input(initial?.unit_price)),
   );
   const cost = createField(
     `${t("cost")} (${format.currency})`,
-    numberInput(format.input(entry?.cost)),
+    numberInput(format.input(initial?.cost)),
   );
   const level = createField(
     `${t("level")} (%)`,
-    numberInput(entry?.level_after === 100 ? "" : format.input(entry?.level_after)),
+    numberInput(initial?.level_after === 100 ? "" : format.input(initial?.level_after)),
     t(vehicle.capacity === null ? "level_hint_capacity" : "level_hint"),
   );
   const comment = createField(
     t("comment"),
-    h("input", { type: "text", autocomplete: "off", value: entry?.comment ?? "" }),
+    h("input", { type: "text", autocomplete: "off", value: initial?.comment ?? "" }),
   );
   const numbers = h(
     "div",
@@ -215,25 +220,28 @@ export function openEntryDialog(context, vehicle, entry = null) {
       run({
         type: "refuel/entry/save",
         ...(entry && { entry_id: entry.entry_id }),
+        ...(suggestion && { suggestion_id: suggestion.suggestion_id }),
         entry: values,
       });
     }
   });
 
+  const typeSelect = createSegments(
+    "type",
+    [
+      [ENERGY, t(isElectric ? "charge" : "refuel")],
+      ["car_wash", t("car_wash")],
+      ["tyre_change", t("tyre_change")],
+    ],
+    entryType,
+    (value) => {
+      entryType = value;
+      update();
+    },
+  );
   form.append(
-    createSegments(
-      "type",
-      [
-        [ENERGY, t(isElectric ? "charge" : "refuel")],
-        ["car_wash", t("car_wash")],
-        ["tyre_change", t("tyre_change")],
-      ],
-      entryType,
-      (value) => {
-        entryType = value;
-        update();
-      },
-    ),
+    // A suggestion is always a charge.
+    ...(suggestion ? [] : [typeSelect]),
     h("div", { class: "columns" }, date.element, odometer.element),
     numbers,
     cost.element,
@@ -244,8 +252,15 @@ export function openEntryDialog(context, vehicle, entry = null) {
       "footer",
       {},
       entry &&
-        createDeleteButton(t, () =>
+        createDeleteButton(t("delete"), t("delete_confirm"), () =>
           run({ type: "refuel/entry/delete", entry_id: entry.entry_id }),
+        ),
+      suggestion &&
+        createDeleteButton(t("dismiss"), t("dismiss_confirm"), () =>
+          run({
+            type: "refuel/suggestion/dismiss",
+            suggestion_id: suggestion.suggestion_id,
+          }),
         ),
       saveButton,
     ),
@@ -253,8 +268,23 @@ export function openEntryDialog(context, vehicle, entry = null) {
   update();
 }
 
+/** Return the entry that a suggestion stands for. What is not known stays empty. */
+export function createEntryValues(suggestion) {
+  const { quantity, unit_price: unitPrice } = suggestion;
+  return {
+    date: toIsoDate(new Date(suggestion.start)),
+    odometer: suggestion.odometer,
+    quantity,
+    unit_price: unitPrice,
+    cost: quantity === null || unitPrice === null ? null : round(quantity * unitPrice, 2),
+    is_full: suggestion.level_after === 100,
+    level_after: suggestion.level_after,
+    comment: suggestion.comment,
+  };
+}
+
 /** Create a button that has to be pressed twice. */
-function createDeleteButton(t, onconfirm) {
+function createDeleteButton(label, question, onconfirm) {
   let isArmed = false;
   const button = h(
     "button",
@@ -267,14 +297,14 @@ function createDeleteButton(t, onconfirm) {
           return;
         }
         isArmed = true;
-        button.textContent = t("delete_confirm");
+        button.textContent = question;
       },
       onblur: () => {
         isArmed = false;
-        button.textContent = t("delete");
+        button.textContent = label;
       },
     },
-    t("delete"),
+    label,
   );
   return button;
 }

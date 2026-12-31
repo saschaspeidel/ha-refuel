@@ -9,6 +9,7 @@ import {
   findOdometerConflict,
   sumMonths,
 } from "../../custom_components/refuel/frontend/data.js";
+import { createEntryValues } from "../../custom_components/refuel/frontend/entry-dialog.js";
 import { Formatter, parseNumber } from "../../custom_components/refuel/frontend/format.js";
 import { TRANSLATIONS } from "../../custom_components/refuel/frontend/strings.js";
 
@@ -121,4 +122,20 @@ test("both languages have the same texts with the same placeholders", () => {
   for (const key of Object.keys(en)) {
     assert.deepEqual(placeholders(de[key]), placeholders(en[key]), key);
   }
+});
+
+test("a suggestion fills in what is known", () => {
+  const suggestion = {
+    start: "2026-05-01T12:00:00+00:00",
+    odometer: 1000,
+    quantity: 10.5,
+    unit_price: 0.38,
+    level_after: 100,
+    comment: null,
+  };
+  const values = createEntryValues(suggestion);
+  assert.equal(values.date, "2026-05-01");
+  assert.equal(values.cost, 3.99);
+  assert.ok(values.is_full);
+  assert.equal(createEntryValues({ ...suggestion, unit_price: null }).cost, null);
 });

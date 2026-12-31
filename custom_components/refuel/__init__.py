@@ -14,24 +14,28 @@ from homeassistant.helpers import (
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
+from .charging import ChargeTracker
 from .const import DOMAIN, SIGNAL_UPDATED
 from .coordinator import (
     RefuelConfigEntry,
     RefuelCoordinator,
+    get_charging_store,
     get_picture_store,
     get_store,
 )
 from .export import async_setup_export
 from .panel import async_register_panel, async_remove_panel, async_setup_panel
+from .suggest import async_setup_suggest
 from .websocket import async_setup_websocket
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.EVENT, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up what does not depend on the config entry."""
     async_setup_export(hass)
+    async_setup_suggest(hass)
     async_setup_websocket(hass)
     await async_setup_panel(hass)
     return True
@@ -56,6 +60,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bo
 
     entry.async_on_unload(coordinator.async_add_listener(async_send_update))
     async_send_update()
+
+    # After the event entities exist, because a charge can have ended meanwhile.
+    for vehicle in coordinator.vehicles.values():
+        if vehicle.can_charge and vehicle.charging_entity:
+            entry.async_on_unload(ChargeTracker(coordinator, vehicle).async_start())
     return True
 
 
@@ -70,10 +79,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:
-    """Delete the log and the pictures together with the config entry."""
+    """Delete all data together with the config entry."""
     async_remove_panel(hass)
     await get_store(hass).async_remove()
     await get_picture_store(hass).async_remove()
+    await get_charging_store(hass).async_remove()
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: RefuelConfigEntry) -> None:

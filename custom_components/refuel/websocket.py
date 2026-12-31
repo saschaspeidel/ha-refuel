@@ -88,6 +88,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_save_entry)
     websocket_api.async_register_command(hass, ws_delete_entry)
+    websocket_api.async_register_command(hass, ws_dismiss_suggestion)
     websocket_api.async_register_command(hass, ws_get_picture)
     websocket_api.async_register_command(hass, ws_set_picture)
 
@@ -127,6 +128,8 @@ def ws_subscribe(
         # Without an ID the entry is added.
         probatio.Optional("entry_id"): str,
         probatio.Required("entry"): ENTRY_SCHEMA,
+        # The suggestion that this entry confirms.
+        probatio.Optional("suggestion_id"): str,
     }
 )
 @websocket_api.async_response
@@ -149,6 +152,8 @@ async def ws_save_entry(
             return
         entry = LogEntry(**values, entry_id=entry_id)
         await coordinator.async_update_entry(entry)
+    if (suggestion_id := msg.get("suggestion_id")) is not None:
+        await coordinator.async_delete_suggestion(suggestion_id)
     connection.send_result(msg["id"], {"entry_id": entry.entry_id})
 
 
@@ -169,6 +174,24 @@ async def ws_delete_entry(
         return
     if _check_entry_exists(coordinator, connection, msg):
         await coordinator.async_delete_entry(msg["entry_id"])
+        connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/suggestion/dismiss",
+        probatio.Required("suggestion_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_dismiss_suggestion(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Delete a suggestion. It is fine if somebody else was faster."""
+    if (coordinator := _get_coordinator(hass, connection, msg)) is not None:
+        await coordinator.async_delete_suggestion(msg["suggestion_id"])
         connection.send_result(msg["id"])
 
 
@@ -262,6 +285,13 @@ def _describe_vehicles(coordinator: RefuelCoordinator) -> list[dict[str, Any]]:
             **_describe_vehicle(
                 vehicle, coordinator.data[vehicle_id], entries[vehicle_id]
             ),
+            "suggestions": [
+                suggestion.as_dict()
+                for suggestion in sorted(
+                    coordinator.suggestions, key=lambda item: item.start, reverse=True
+                )
+                if suggestion.vehicle_id == vehicle_id
+            ],
             "picture_hash": _hash_picture(coordinator.pictures.get(vehicle_id)),
         }
         for vehicle_id, vehicle in coordinator.vehicles.items()

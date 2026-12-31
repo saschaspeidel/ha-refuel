@@ -184,6 +184,8 @@ class RefuelPanel extends HTMLElement {
       render: () => this.#render(),
       link: (path, attributes, ...children) => this.#createLink(path, attributes, ...children),
       editEntry: (vehicle, entry) => openEntryDialog(context, vehicle, entry),
+      confirmCharge: (vehicle, suggestion) =>
+        openEntryDialog(context, vehicle, null, suggestion),
       editVehicle: (vehicleId) => openVehicleDialog(context, vehicleId),
       editPicture: (vehicle) => openPictureDialog(context, vehicle),
       importFile: () => openImportDialog(context),

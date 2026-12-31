@@ -29,6 +29,7 @@ export function renderVehicles(context, vehicles) {
   const button = (name, label, onclick) =>
     h("button", { type: "button", onclick }, icon(name), label);
   return [
+    renderSuggestions(context, active, true),
     !vehicles.length &&
       h("p", { class: "empty" }, t(context.isAdmin ? "no_vehicles" : "no_vehicles_user")),
     list(active),
@@ -50,6 +51,52 @@ export function renderVehicles(context, vehicles) {
       vehicles.length > 0 && button("export", t("export_all"), () => context.exportLog()),
     ),
   ];
+}
+
+/** Charges that wait for a confirmation. */
+function renderSuggestions(context, vehicles, isNameShown = false) {
+  const { t, format } = context;
+  const rows = vehicles.flatMap((vehicle) =>
+    vehicle.suggestions.map((suggestion) => {
+      const levels = [suggestion.level_before, suggestion.level_after];
+      const details = [
+        suggestion.quantity !== null &&
+          `${suggestion.is_estimated ? "≈ " : ""}${format.unit(suggestion.quantity, vehicle.quantity_unit, 1)}`,
+        !levels.includes(null) && levels.map((level) => format.unit(level, "%")).join(" → "),
+        suggestion.unit_price !== null &&
+          format.price(suggestion.unit_price, vehicle.quantity_unit),
+      ];
+      return h(
+        "button",
+        {
+          type: "button",
+          class: "entry",
+          onclick: () => context.confirmCharge(vehicle, suggestion),
+        },
+        icon("ev-station"),
+        h(
+          "span",
+          { class: "main" },
+          h(
+            "span",
+            {},
+            [isNameShown && vehicle.name, format.dateTime(new Date(suggestion.start))]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+          h("small", {}, details.filter(Boolean).join(" · ")),
+          suggestion.comment && h("small", {}, suggestion.comment),
+        ),
+        h("span", { class: "side" }, h("span", { class: "call" }, t("review"))),
+      );
+    }),
+  );
+  return (
+    rows.length > 0 && [
+      h("h2", { class: "section" }, t("suggestions")),
+      h("div", { class: "card list" }, rows),
+    ]
+  );
 }
 
 function renderVehicleCard(context, vehicle) {
@@ -121,8 +168,9 @@ export function renderOverview(context, vehicles) {
 export function renderEntries(context, vehicle) {
   const { t, format } = context;
   const { entries, statistics } = vehicle;
+  const suggestions = renderSuggestions(context, [vehicle]);
   if (!entries.length) {
-    return [h("p", { class: "empty" }, t("no_entries"))];
+    return [suggestions, h("p", { class: "empty" }, t("no_entries"))];
   }
   const years = new Map();
   for (const entry of entries) {
@@ -130,6 +178,7 @@ export function renderEntries(context, vehicle) {
     years.set(year, [...(years.get(year) ?? []), entry]);
   }
   return [
+    suggestions,
     h(
       "p",
       { class: "summary" },
