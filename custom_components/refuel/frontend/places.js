@@ -98,14 +98,19 @@ export function guessPlace(entries, price) {
   return known?.is_home ?? null;
 }
 
-/** The section of the comparison, or null without charges. */
-export function renderPlaces(context, vehicles) {
+/**
+ * The section with both places, or null without charges.
+ *
+ * @param {Function} isInPeriod Returns if a charge counts. All of them can be assigned
+ *   though, so that the choice of prices does not depend on the period.
+ */
+export function renderPlaces(context, vehicles, isInPeriod = () => true) {
   const { t, format } = context;
   const charges = listCharges(vehicles);
-  if (!charges.length) {
+  const places = sumPlaces(charges.filter(isInPeriod));
+  if (!places.length) {
     return null;
   }
-  const places = sumPlaces(charges);
   const isAssigned = places.some(({ place }) => place !== "not_assigned");
   return [
     h("h2", { class: "section" }, t("home_or_elsewhere")),

@@ -18,6 +18,7 @@ import {
 import { h, icon, iconButton } from "./dom.js";
 import { fromIsoDate, toIsoDate } from "./format.js";
 import { renderMileage } from "./mileage.js";
+import { renderPlaces } from "./places.js";
 import { renderDueReminders } from "./reminders.js";
 
 const TYPE_ICONS = { car_wash: "car-wash", tyre_change: "tire" };
@@ -300,6 +301,7 @@ export function renderEvaluation(context, vehicle) {
       [t("cost_per_km"), format.money(total.cost_per_km, 3)],
       ...renderOtherCosts(context, total),
     ]),
+    renderPlaces(context, [vehicle], isInPeriod),
     renderBucketCharts(context, buckets, [
       createChartCard(
         {
