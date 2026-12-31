@@ -1,11 +1,13 @@
 # Refuel
 
+<img src="https://raw.githubusercontent.com/saschaspeidel/ha-refuel/main/custom_components/refuel/brand/icon.png" alt="Icon of Refuel" width="96">
+
 A fuel and charging log for Home Assistant. It keeps the refuelling and charging
 history of all your vehicles and turns it into sensors for consumption and costs.
 Everything is stored locally in Home Assistant and is part of its backups.
 
 > [!NOTE]
-> Refuel is in development and not in HACS yet.
+> Refuel is in development. In HACS it has to be added as a custom repository.
 
 ## Features
 
@@ -24,8 +26,10 @@ Home Assistant 2026.10 or newer.
 
 ## Installation
 
-1. Copy `custom_components/refuel` to the `custom_components` folder of your
-   Home Assistant configuration.
+1. Open HACS, choose **Custom repositories** in the menu, and add
+   `https://github.com/saschaspeidel/ha-refuel` with the type **Integration**. Then
+   download **Refuel**. Without HACS, copy `custom_components/refuel` to the
+   `custom_components` folder of your Home Assistant configuration.
 2. Restart Home Assistant.
 3. Go to **Settings > Devices & services > Add integration** and choose
    **Refuel**. You can import existing data right away or start with an empty log.
@@ -217,10 +221,24 @@ it and for the charge before. The chart shows averages over at least 1,000 km.
 - Costs use the currency set in Home Assistant and are not converted.
 - Consumption includes charging losses if you enter what the charger measured.
 
+## Troubleshooting
+
+- **HACS shows no icon:** Home Assistant loads it from the installed integration, so it
+  appears after the download and a restart.
+- **No suggestions for charges:** Check in the history whether the entity for the
+  charging state changes. Some cars report the end of a charge hours later.
+- **No suggestions for refuelling:** Check that the vehicle is assigned to a user, that
+  this user is linked to a person, and that the person enters the zone in the history.
+- **The page looks like the old version after an update:** Restart Home Assistant, then
+  reload the page or close and reopen the app.
+
+For an issue on GitHub, attach the diagnostics from the page of the integration. They
+contain no names, license plates or users.
+
 ## Removal
 
 Delete the integration under **Settings > Devices & services**. This also deletes
-the log. Then remove the folder `custom_components/refuel` and restart.
+the log. Then remove Refuel in HACS, or the folder `custom_components/refuel`, and restart.
 
 ## Development
 
