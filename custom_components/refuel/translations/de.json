@@ -269,6 +269,7 @@
     },
     "abort": {
       "not_loaded": "Refuel läuft nicht. Prüfe die Integration und versuche es erneut.",
+      "vehicles_changed": "Die Fahrzeuge haben sich inzwischen geändert. Starte den Import noch einmal.",
       "export_ready": "Dein Export ist fertig: {link}\n\nDer Link ist 15 Minuten gültig."
     }
   },

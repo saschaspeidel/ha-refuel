@@ -277,7 +277,7 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
     async def _async_replace_pictures(self, pictures: dict[str, str]) -> None:
         """Save the pictures and update open pages."""
         self.pictures = pictures
-        await self._picture_store.async_save(pictures)
+        await self._async_save(self._picture_store, pictures)
         self.async_update_listeners()
 
     def find_overlapping_suggestion(
@@ -369,14 +369,15 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
     async def async_save_charging(self) -> None:
         """Save suggestions and running charges, and update open pages."""
         self.async_update_listeners()
-        await self._charging_store.async_save(
+        await self._async_save(
+            self._charging_store,
             {
                 "suggestions": [item.as_dict() for item in self.suggestions],
                 "sessions": {
                     vehicle_id: session.as_dict()
                     for vehicle_id, session in self.sessions.items()
                 },
-            }
+            },
         )
 
     async def async_save_reminder(self, reminder: Reminder) -> None:
@@ -395,8 +396,9 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         """Save the reminders and update open pages."""
         self.reminders = reminders
         self.async_update_listeners()
-        await self._reminder_store.async_save(
-            {"reminders": [item.as_dict() for item in reminders]}
+        await self._async_save(
+            self._reminder_store,
+            {"reminders": [item.as_dict() for item in reminders]},
         )
 
     async def async_purge_removed_vehicles(self) -> None:
@@ -427,7 +429,17 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
     async def _async_replace_entries(self, entries: list[LogEntry]) -> None:
         """Save the log and update the entities."""
         self.entries = entries
-        await self._store.async_save(
-            {"entries": [entry.as_dict() for entry in entries]}
+        await self._async_save(
+            self._store, {"entries": [entry.as_dict() for entry in entries]}
         )
         self.async_set_updated_data(self._calculate())
+
+    async def _async_save[DataT: Mapping[str, Any]](
+        self, store: Store[DataT], data: DataT
+    ) -> None:
+        """Write a file as a task of the config entry.
+
+        Unloading waits for these tasks. Otherwise a reload could read the old file,
+        and the next change would overwrite what was saved here.
+        """
+        await self.config_entry.async_create_task(self.hass, store.async_save(data))

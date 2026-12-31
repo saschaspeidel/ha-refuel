@@ -25,13 +25,13 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .coordinator import async_require_coordinator
 from .models import Suggestion
+from .validation import NOT_NEGATIVE
 
 SERVICE_SUGGEST_CHARGE = "suggest_charge"
 ATTR_START = "start"
 ATTR_END = "end"
 ATTR_SUGGESTION_ID = "suggestion_id"
 
-_NOT_NEGATIVE = probatio.All(probatio.Coerce(float), probatio.Range(min=0))
 _PERCENTAGE = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100))
 SERVICE_SUGGEST_CHARGE_SCHEMA = probatio.Schema(
     {
@@ -39,9 +39,9 @@ SERVICE_SUGGEST_CHARGE_SCHEMA = probatio.Schema(
         probatio.Optional(ATTR_SUGGESTION_ID): cv.string,
         probatio.Optional(ATTR_START): cv.datetime,
         probatio.Optional(ATTR_END): cv.datetime,
-        probatio.Optional("quantity"): _NOT_NEGATIVE,
-        probatio.Optional("unit_price"): _NOT_NEGATIVE,
-        probatio.Optional("odometer"): _NOT_NEGATIVE,
+        probatio.Optional("quantity"): NOT_NEGATIVE,
+        probatio.Optional("unit_price"): NOT_NEGATIVE,
+        probatio.Optional("odometer"): NOT_NEGATIVE,
         probatio.Optional("level_before"): _PERCENTAGE,
         probatio.Optional("level_after"): _PERCENTAGE,
         probatio.Optional("comment"): cv.string,

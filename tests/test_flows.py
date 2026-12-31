@@ -259,6 +259,29 @@ async def test_import_errors(
     assert result["reason"] == "not_loaded"
 
 
+async def test_import_into_deleted_vehicle(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    upload: Upload,
+    gasmanager_file: bytes,
+) -> None:
+    """Test that nothing is imported if the vehicle was deleted meanwhile."""
+    await _import_demo(hass, config_entry, upload(gasmanager_file))
+    vehicle_id = next(iter(config_entry.subentries))
+    result = await _start_import(hass, config_entry, upload(gasmanager_file))
+    options = hass.config_entries.options
+    result = await options.async_configure(
+        result["flow_id"], {"vehicles": ["Demo Benziner"]}
+    )
+    assert result["step_id"] == "confirm"
+    hass.config_entries.async_remove_subentry(config_entry, vehicle_id)
+    await hass.async_block_till_done()
+    count = len(config_entry.runtime_data.entries)
+    result = await options.async_configure(result["flow_id"], {})
+    assert result["reason"] == "vehicles_changed"
+    assert len(config_entry.runtime_data.entries) == count
+
+
 async def test_archive_change_and_remove(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
