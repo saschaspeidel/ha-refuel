@@ -89,6 +89,7 @@ ENTRIES = [
         quantity=50.123,
         unit_price=0.399,
         level_after=80,
+        is_home=True,
         comment="Zeile 1\nZeile 2; Ende",
     ),
     LogEntry(
@@ -99,6 +100,7 @@ ENTRIES = [
         odometer=300,
         quantity=5,
         is_full=True,
+        is_home=False,
     ),
     LogEntry(
         vehicle_id=VEHICLES[0].vehicle_id,
@@ -141,6 +143,16 @@ def test_own_format_is_lossless(language: str, delimiter: str) -> None:
         content_of(entry) for entry in ENTRIES
     ]
     assert result.vehicles[VEHICLES[1].vehicle_id].entries == []
+
+
+def test_own_format_of_earlier_versions() -> None:
+    """Test a file from before the place of a charge was stored."""
+    rows = write_csv(VEHICLES[:1], ENTRIES[1:2], "en").splitlines()
+    assert rows[0].endswith(",is_home")
+    content = "\n".join(row.rpartition(",")[0] for row in rows)
+    (vehicle,) = parse_file(content.encode()).vehicles.values()
+    assert vehicle.entries[0].quantity == 5
+    assert vehicle.entries[0].is_home is None
 
 
 @pytest.mark.parametrize(

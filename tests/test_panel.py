@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.typing import (
 )
 
 from custom_components.refuel.const import DOMAIN
+from custom_components.refuel.models import LogEntry
 from homeassistant.components.frontend import DATA_PANELS, async_panel_exists
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
@@ -135,6 +136,7 @@ async def test_edit_log(
         **CHARGE,
         "vehicle_id": vehicle_id,
         "entry_id": first["entry_id"],
+        "is_home": None,
         "consumption": None,
     }
     vehicle = await save(WASH)
@@ -172,12 +174,52 @@ async def test_edit_log(
         assert (await client.receive_json())["error"]["code"] == "not_found"
 
 
+async def test_assign_places(
+    hass: HomeAssistant,
+    entry_with_car: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Test setting for several charges if they were at home."""
+    coordinator = entry_with_car.runtime_data
+    vehicle_id = next(iter(entry_with_car.subentries))
+    # Entries of earlier versions do not have the field.
+    stored = [
+        {"entry_id": entry_id, "vehicle_id": vehicle_id, **values}
+        for entry_id, values in (
+            ("home", CHARGE),
+            ("away", CHARGE),
+            ("open", CHARGE),
+            ("wash", WASH),
+        )
+    ]
+    await coordinator.async_add_entries(LogEntry.from_dict(item) for item in stored)
+    client = await hass_ws_client()
+    assign = {
+        "type": "refuel/entry/assign_place",
+        "home": ["home", "wash", "deleted"],
+        "away": ["away"],
+    }
+    await client.send_json_auto_id(assign)
+    assert (await client.receive_json())["success"]
+    expected = {"home": True, "away": False, "open": None, "wash": None}
+    assert {
+        entry["entry_id"]: entry["is_home"]
+        for entry in hass_storage[DOMAIN]["data"]["entries"]
+    } == expected
+
+    await hass.config_entries.async_unload(entry_with_car.entry_id)
+    await client.send_json_auto_id(assign)
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
 @pytest.mark.parametrize(
     "changes",
     [
         {"odometer": None},
         {"quantity": -1},
         {"level_after": 101},
+        {"is_home": "yes"},
         {"date": "2026-02-30"},
         {"entry_type": "unknown"},
         # Only fills have a quantity.

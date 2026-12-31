@@ -48,7 +48,10 @@ COLUMNS = (
     "archived",
     "import_name",
     "vehicle_id",
+    "is_home",
 )
+# Columns that files of earlier versions do not have.
+OPTIONAL_COLUMNS = {"is_home"}
 # Languages that write a decimal point. Spreadsheets expect commas between the
 # columns there, and semicolons in all other languages.
 DECIMAL_POINT_LANGUAGES = {"en", "he", "hi", "ja", "ko", "ms", "ta", "th", "zh"}
@@ -103,7 +106,7 @@ def write_csv(
 
 def is_supported(header: Iterable[str]) -> bool:
     """Return if a file with this header was written by this integration."""
-    return set(COLUMNS).issubset(header)
+    return (set(COLUMNS) - OPTIONAL_COLUMNS).issubset(header)
 
 
 def read_rows(
@@ -179,6 +182,7 @@ def _read_row(
             unit_price=number("unit_price"),
             is_full=row["is_full"] == "yes",
             level_after=level_after,
+            is_home={"yes": True, "no": False}.get(row.get("is_home", "")),
             comment=row["comment"] or None,
         )
     )
