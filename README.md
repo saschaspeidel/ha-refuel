@@ -13,6 +13,7 @@ Everything is stored locally in Home Assistant and is part of its backups.
 
 - Current prices of your filling stations, and how they changed in the last days
 - A page in the sidebar, made for phones, to add entries and look at charts
+- A dashboard card for each vehicle, with a button to add an entry
 - Any number of vehicles with petrol, diesel, LPG, CNG, hydrogen or electricity
 - Import of the German CSV export of the iOS app GasManager
 - Suggestions for charges of electric cars, which you only have to confirm
@@ -70,6 +71,20 @@ the car. No other device or account is needed.
 Every user of Home Assistant can see and change the log. Only administrators can add
 or change vehicles, pictures and import files. If a user should not see the page, hide it in
 their sidebar; this does not restrict access.
+
+## Dashboard card
+
+The card **Refuel** shows the last entry and the consumption of a vehicle. The plus adds
+an entry right on the dashboard, and the name opens the vehicle on the Refuel page.
+
+It comes with the integration, so there is nothing else to install. Reload the page or the
+app once after the installation. Then edit a dashboard, add a card, choose **By card**,
+search for **Refuel** and select the vehicle. In YAML:
+
+```yaml
+type: custom:refuel-card
+device_id: YOUR_DEVICE_ID
+```
 
 ## Vehicles
 

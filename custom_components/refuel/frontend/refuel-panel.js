@@ -8,11 +8,12 @@
 import { renderComparison } from "./comparison.js";
 import { PERIOD_RECENT } from "./data.js";
 import { describeError } from "./dialog.js";
-import { h, iconButton } from "./dom.js";
+import { h, iconButton, navigate } from "./dom.js";
 import { openEntryDialog } from "./entry-dialog.js";
 import { openImportDialog, openStationDialog, openVehicleDialog } from "./flow-dialog.js";
 import { openPictureDialog } from "./picture-dialog.js";
 import { Formatter } from "./format.js";
+import { subscribeLog } from "./log-subscription.js";
 import { chooseFuel, loadHistory, renderPrices } from "./prices.js";
 import { createTranslate } from "./strings.js";
 import { STYLES } from "./styles.js";
@@ -23,7 +24,6 @@ import {
   renderVehicles,
 } from "./views.js";
 
-const RETRY_DELAY = 3000;
 const HISTORY_MAX_AGE = 600_000;
 
 /**
@@ -40,11 +40,7 @@ class RefuelPanel extends HTMLElement {
   // Prices of the last days, with the sensors and the time they were loaded for.
   #history = { key: "", loaded: 0, points: null };
   #unsubscribe = null;
-  #retryTimer = null;
-  // Increases with every new subscription, so that outdated ones can be noticed.
-  #subscriptionId = 0;
   #scrollPositions = new Map();
-  #onReady = () => this.#subscribe();
   #content = h("div", { class: "page" });
   // What the user has chosen on the page, kept while the views change.
   #view = { period: PERIOD_RECENT, isArchiveOpen: false, fuel: null };
@@ -100,50 +96,17 @@ class RefuelPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
-    this.#hass?.connection.removeEventListener("ready", this.#onReady);
-    this.#cancelSubscription();
-  }
-
-  #connect() {
-    // The library would subscribe again itself, but gives up if Refuel is not
-    // ready yet after a restart of Home Assistant.
-    this.#hass.connection.addEventListener("ready", this.#onReady);
-    this.#subscribe();
-  }
-
-  #cancelSubscription() {
-    this.#subscriptionId += 1;
-    clearTimeout(this.#retryTimer);
-    this.#unsubscribe?.().catch(() => undefined);
+    this.#unsubscribe?.();
     this.#unsubscribe = null;
   }
 
   /** Receive the log now and after every change. */
-  async #subscribe() {
-    this.#cancelSubscription();
-    const id = this.#subscriptionId;
-    try {
-      const unsubscribe = await this.#hass.connection.subscribeMessage(
-        (data) => {
-          if (id === this.#subscriptionId) {
-            this.#data = data;
-            this.#render();
-            this.#loadPictures();
-          }
-        },
-        { type: "refuel/subscribe" },
-        { resubscribe: false },
-      );
-      if (id === this.#subscriptionId) {
-        this.#unsubscribe = unsubscribe;
-      } else {
-        await unsubscribe();
-      }
-    } catch {
-      if (id === this.#subscriptionId) {
-        this.#retryTimer = setTimeout(() => this.#subscribe(), RETRY_DELAY);
-      }
-    }
+  #connect() {
+    this.#unsubscribe ??= subscribeLog(this.#hass.connection, (data) => {
+      this.#data = data;
+      this.#render();
+      this.#loadPictures();
+    });
   }
 
   /** Load the pictures that are new or have changed, and forget the others. */
@@ -257,13 +220,7 @@ class RefuelPanel extends HTMLElement {
 
   /** Change the address, Home Assistant then sets the new route. */
   #navigate(path, replace = false) {
-    const url = `${this.#route.prefix}${path}`;
-    if (replace) {
-      history.replaceState(history.state, "", url);
-    } else {
-      history.pushState(null, "", url);
-    }
-    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace } }));
+    navigate(`${this.#route.prefix}${path}`, replace);
   }
 
   /** Download the log of one vehicle or of all. */

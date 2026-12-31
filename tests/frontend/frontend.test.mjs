@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import { createScale } from "../../custom_components/refuel/frontend/charts.js";
 import {
@@ -29,7 +30,12 @@ import {
   guessPlace,
   sumPlaces,
 } from "../../custom_components/refuel/frontend/places.js";
-import { TRANSLATIONS } from "../../custom_components/refuel/frontend/strings.js";
+import { subscribeLog } from "../../custom_components/refuel/frontend/log-subscription.js";
+import {
+  describeLastEntry,
+  findVehicleId,
+} from "../../custom_components/refuel/frontend/refuel-card.js";
+import { TRANSLATIONS, createTranslate } from "../../custom_components/refuel/frontend/strings.js";
 
 const createMonth = (month, distance) => ({
   month,
@@ -311,4 +317,84 @@ test("the place of a new charge follows the last one at the same price", () => {
   assert.equal(guessPlace(entries, 0.3), true);
   assert.equal(guessPlace(entries, 0.5), null);
   assert.equal(guessPlace(entries, null), null);
+});
+
+/** Connection of Home Assistant that keeps its subscriptions. */
+class FakeConnection extends EventTarget {
+  subscriptions = [];
+  failures = 0;
+
+  async subscribeMessage(callback) {
+    if (this.failures > 0) {
+      this.failures -= 1;
+      throw new Error("not ready");
+    }
+    const subscription = { callback, isActive: true };
+    this.subscriptions.push(subscription);
+    return async () => (subscription.isActive = false);
+  }
+
+  get active() {
+    return this.subscriptions.filter(({ isActive }) => isActive);
+  }
+}
+
+test("the page and the cards share one subscription", async () => {
+  const connection = new FakeConnection();
+  const received = { a: [], b: [] };
+  const removeA = subscribeLog(connection, (data) => received.a.push(data));
+  await setImmediate();
+  connection.active[0].callback("first");
+  const removeB = subscribeLog(connection, (data) => received.b.push(data));
+  assert.deepEqual(received, { a: ["first"], b: ["first"] });
+  assert.equal(connection.subscriptions.length, 1);
+
+  // After a restart of Home Assistant the old subscription is replaced.
+  connection.dispatchEvent(new Event("ready"));
+  await setImmediate();
+  assert.equal(connection.active.length, 1);
+  connection.subscriptions[0].callback("outdated");
+  connection.active[0].callback("second");
+  assert.deepEqual(received.b, ["first", "second"]);
+
+  removeA();
+  removeA();
+  assert.equal(connection.active.length, 1);
+  removeB();
+  await setImmediate();
+  assert.equal(connection.active.length, 0);
+  connection.dispatchEvent(new Event("ready"));
+  await setImmediate();
+  assert.equal(connection.subscriptions.length, 2);
+});
+
+test("a failed subscription is tried again", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const connection = new FakeConnection();
+  connection.failures = 1;
+  const remove = subscribeLog(connection, () => undefined);
+  await setImmediate();
+  assert.equal(connection.active.length, 0);
+  context.mock.timers.tick(3000);
+  await setImmediate();
+  assert.equal(connection.active.length, 1);
+  remove();
+});
+
+test("the card finds its vehicle and describes the last entry", () => {
+  const hass = { devices: { d: { identifiers: [["other", "x"], ["refuel", "v"]] } } };
+  assert.equal(findVehicleId(hass, "d"), "v");
+  assert.equal(findVehicleId(hass, "deleted"), undefined);
+
+  const locale = { language: "de", number_format: "language", date_format: "language" };
+  const tools = { t: createTranslate("de"), format: new Formatter(locale, "EUR") };
+  const describe = (...entries) =>
+    describeLastEntry({ quantity_unit: "kWh", entries }, tools).map((text) =>
+      text.replaceAll("\u00a0", " "),
+    );
+  const charge = { entry_type: "energy", date: "2026-05-01", quantity: 40, cost: 15.2 };
+  const wash = { entry_type: "car_wash", date: "2026-05-02", cost: 12 };
+  assert.deepEqual(describe(charge), ["01.05.2026", "40,00 kWh · 15,20 €"]);
+  assert.deepEqual(describe(wash, charge), ["02.05.2026", "Autowäsche · 12,00 €"]);
+  assert.deepEqual(describe(), ["Es gibt noch keine Einträge."]);
 });
