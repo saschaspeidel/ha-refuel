@@ -7,10 +7,12 @@
 
 import { createChartCard } from "./charts.js";
 import {
-  PERIOD_ALL,
-  PERIOD_RECENT,
+  SHORT_PERIODS,
+  choosePeriod,
   createBuckets,
   isInBuckets,
+  listPeriods,
+  listShortPeriod,
   listYears,
   sortOwnFirst,
   sumMonths,
@@ -150,11 +152,12 @@ export function renderOverview(context, vehicles) {
   if (!vehicles.length) {
     return [h("p", { class: "empty" }, t("no_vehicles"))];
   }
-  const buckets = createBuckets(vehicles, context.view.period, currentMonth());
+  const period = choosePeriod(context.view.period, vehicles);
+  const buckets = createBuckets(vehicles, period, currentMonth());
   const total = sumMonths(buckets);
   const units = [...new Set(vehicles.map((vehicle) => vehicle.quantity_unit))];
   return [
-    renderPeriodSelect(context, vehicles),
+    renderPeriodSelect(context, vehicles, period),
     renderTiles([
       [t("vehicles"), format.number(vehicles.length)],
       [t("energy_cost"), format.money(total.energy_cost)],
@@ -164,7 +167,7 @@ export function renderOverview(context, vehicles) {
     ]),
     units.map((unit) => {
       const group = vehicles.filter((vehicle) => vehicle.quantity_unit === unit);
-      const sum = sumMonths(createBuckets(group, context.view.period, currentMonth()));
+      const sum = sumMonths(createBuckets(group, period, currentMonth()));
       return [
         h("h2", { class: "section" }, unit),
         renderTiles([
@@ -261,17 +264,19 @@ export function renderEvaluation(context, vehicle) {
   if (!vehicle.entries.length) {
     return [mileage, h("p", { class: "empty" }, t("no_entries"))];
   }
-  const buckets = createBuckets([vehicle], context.view.period, currentMonth());
+  const period = choosePeriod(context.view.period, [vehicle]);
+  const buckets = createBuckets([vehicle], period, currentMonth());
   const total = sumMonths(buckets);
   const isInPeriod = ({ date }) => isInBuckets(date, buckets);
+  const isShort = SHORT_PERIODS.includes(period);
   const prices = vehicle.entries
     .filter((entry) => entry.unit_price !== null && isInPeriod(entry))
-    .map((entry) => createTimePoint(context, entry.date, entry.unit_price))
+    .map((entry) => createTimePoint(context, entry.date, entry.unit_price, isShort))
     .reverse();
   const trend = vehicle.consumption_trend
     .filter(isInPeriod)
-    .map(({ date, value }) => createTimePoint(context, date, value));
-  return [
+    .map(({ date, value }) => createTimePoint(context, date, value, isShort));
+  const wholeLog = [
     mileage,
     h("h2", { class: "section" }, t("whole_log")),
     renderTiles([
@@ -292,7 +297,13 @@ export function renderEvaluation(context, vehicle) {
         format.unit(divide(1, statistics.cost_per_km), "km", 1),
       ],
     ]),
-    renderPeriodSelect(context, [vehicle]),
+    renderPeriodSelect(context, [vehicle], period),
+  ];
+  if (!vehicle.entries.some(isInPeriod)) {
+    return [wholeLog, h("p", { class: "empty" }, t("no_data"))];
+  }
+  return [
+    wholeLog,
     renderTiles([
       [t("energy_cost"), format.money(total.energy_cost)],
       [t("distance"), format.unit(total.distance, "km")],
@@ -350,23 +361,31 @@ function renderBucketCharts(context, buckets, otherCharts = []) {
   return h(
     "div",
     { class: "grid charts" },
-    createChart(`${t("energy_cost")} (${format.currency})`, "energy_cost", (value) =>
-      format.money(value),
-    ),
-    createChart(`${t("distance")} (km)`, "distance", (value) => format.unit(value, "km")),
-    createChart(`${t("cost_per_km")} (${format.currency})`, "cost_per_km", (value) =>
-      format.money(value, 3),
-    ),
+    // A single bar would only repeat the figures above.
+    buckets.length > 1 && [
+      createChart(`${t("energy_cost")} (${format.currency})`, "energy_cost", (value) =>
+        format.money(value),
+      ),
+      createChart(`${t("distance")} (km)`, "distance", (value) => format.unit(value, "km")),
+      createChart(`${t("cost_per_km")} (${format.currency})`, "cost_per_km", (value) =>
+        format.money(value, 3),
+      ),
+    ],
     otherCharts,
   );
 }
 
-function renderPeriodSelect(context, vehicles) {
-  const { t, view } = context;
-  const years = listYears(vehicles);
-  if (![PERIOD_RECENT, PERIOD_ALL, ...years].includes(view.period)) {
-    view.period = PERIOD_RECENT;
-  }
+function renderPeriodSelect(context, vehicles, period) {
+  const { t, format, view } = context;
+  const describe = (value) => {
+    const months = SHORT_PERIODS.includes(value)
+      ? listShortPeriod(value, currentMonth())
+      : [];
+    const names = [...new Set([months[0], months.at(-1)])]
+      .filter(Boolean)
+      .map((month) => format.month(month, "short"));
+    return t(`period_${value}`, { months: names.join("–") });
+  };
   return h(
     "label",
     { class: "period" },
@@ -380,12 +399,9 @@ function renderPeriodSelect(context, vehicles) {
         },
       },
       [
-        [PERIOD_RECENT, t("period_recent")],
-        [PERIOD_ALL, t("period_all")],
-        ...years.map((year) => [year, year]),
-      ].map(([value, label]) =>
-        h("option", { value, selected: value === view.period }, label),
-      ),
+        ...listPeriods(vehicles).map((value) => [value, describe(value)]),
+        ...listYears(vehicles).map((year) => [year, year]),
+      ].map(([value, label]) => h("option", { value, selected: value === period }, label)),
     ),
   );
 }
@@ -406,10 +422,11 @@ export function renderTiles(tiles) {
   );
 }
 
-function createTimePoint({ format }, date, value) {
+function createTimePoint({ format }, date, value, isShort) {
   return {
     label: format.date(date),
-    tick: `${format.month(date, "short")} ${date.slice(2, 4)}`,
+    // Within a few months the days matter, over years they do not fit.
+    tick: isShort ? format.day(date) : `${format.month(date, "short")} ${date.slice(2, 4)}`,
     time: fromIsoDate(date).getTime(),
     value,
   };

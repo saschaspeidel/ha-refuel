@@ -11,6 +11,7 @@ import {
   listComparable,
 } from "../../custom_components/refuel/frontend/comparison.js";
 import {
+  choosePeriod,
   createBuckets,
   findOdometerConflict,
   sortOwnFirst,
@@ -108,6 +109,28 @@ test("bars cover months without entries", () => {
   assert.equal(sumMonths(year).distance, 300);
   const years = createBuckets([vehicle], "all", "2026-03");
   assert.deepEqual(years.map(({ key }) => key), ["2025", "2026"]);
+});
+
+test("short periods follow the calendar", () => {
+  const vehicle = { months: [createMonth("2025-11", 100), createMonth("2025-12", 300)] };
+  const listKeys = (period, currentMonth) =>
+    createBuckets([vehicle], period, currentMonth).map(({ key }) => key);
+  assert.deepEqual(listKeys("this_month", "2026-12"), ["2026-12"]);
+  assert.deepEqual(listKeys("month", "2026-12"), ["2026-11"]);
+  assert.deepEqual(listKeys("month", "2026-01"), ["2025-12"]);
+  assert.deepEqual(listKeys("quarter", "2026-12"), ["2026-07", "2026-08", "2026-09"]);
+  for (const month of ["2026-01", "2026-03"]) {
+    assert.deepEqual(listKeys("quarter", month), ["2025-10", "2025-11", "2025-12"]);
+  }
+  assert.equal(sumMonths(createBuckets([vehicle], "quarter", "2026-02")).distance, 400);
+});
+
+test("a period that a vehicle does not have is not used", () => {
+  const vehicle = { months: [createMonth("2025-11", 100)] };
+  assert.equal(choosePeriod("2025", [vehicle]), "2025");
+  assert.equal(choosePeriod("2019", [vehicle]), "recent");
+  assert.equal(choosePeriod("month", [vehicle]), "month");
+  assert.equal(choosePeriod("month", [{ ...vehicle, archived: true }]), "recent");
 });
 
 test("the last months of an archived vehicle end with its log", () => {

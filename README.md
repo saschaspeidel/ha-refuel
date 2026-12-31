@@ -60,10 +60,10 @@ the car. No other device or account is needed.
 - Enter two of quantity, price and total, the third is calculated.
 - The camera adds a picture of the vehicle. It is scaled down, freed of its metadata
   such as the location, and stored in Home Assistant.
-- **Evaluation** shows costs, distance, price and consumption for the last twelve
-  months, a single year or all years. Every chart can also be shown as a table. For an
-  electric car it also compares [charging at home and
-  elsewhere](#charging-at-home-and-elsewhere).
+- **Evaluation** shows costs, distance, price and consumption for this month, the last
+  month, the last quarter, the last twelve months, a single year or all years. Every
+  chart can also be shown as a table. For an electric car it also compares [charging at
+  home and elsewhere](#charging-at-home-and-elsewhere).
 - **Overview** adds up all vehicles. L, kg and kWh stay separate.
 - **Comparison** shows what 100 km cost with an electric car and with a combustion
   engine, and puts costs, distance and consumption of all years next to each other. For
