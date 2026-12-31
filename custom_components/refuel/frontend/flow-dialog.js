@@ -1,5 +1,5 @@
 /**
- * Run the import and the vehicle forms of the integration in a dialog.
+ * Run the import and the forms for vehicles and stations of the integration in a dialog.
  *
  * The steps, their checks and their texts come from the config flow in Home
  * Assistant, so they exist only once.
@@ -36,6 +36,20 @@ export function openVehicleDialog(context, vehicleId = null) {
     category: "config_subentries",
     prefix: "component.refuel.config_subentries.vehicle",
     title: context.t(vehicleId ? "edit_vehicle" : "add_vehicle"),
+  }).start();
+}
+
+/** Add a filling station, or change it if an ID is given. */
+export function openStationDialog(context, stationId = null) {
+  return new FlowDialog(context, {
+    path: `${API}/subentries/flow`,
+    start: {
+      handler: [context.configEntryId, "station"],
+      ...(stationId && { subentry_id: stationId }),
+    },
+    category: "config_subentries",
+    prefix: "component.refuel.config_subentries.station",
+    title: context.t(stationId ? "edit_station" : "add_station"),
   }).start();
 }
 
@@ -154,10 +168,10 @@ class FlowDialog {
       }
       return { schema, control, field };
     });
-    const isVehicle = this.flow.category === "config_subentries";
+    const isSubentry = this.flow.category === "config_subentries";
     // Only electric cars have a second step, but that is not known before.
-    const isVehicleDone = isVehicle && step.last_step;
-    const submitText = isVehicleDone ? "save" : step.step_id === "confirm" ? "done" : "next";
+    const isSubentryDone = isSubentry && step.last_step;
+    const submitText = isSubentryDone ? "save" : step.step_id === "confirm" ? "done" : "next";
     this.form.replaceChildren(
       ...renderDescription(text("description")),
       ...this.fields.map(({ field }) => field.element),

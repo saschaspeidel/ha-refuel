@@ -100,7 +100,7 @@ def ws_subscribe(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Send all vehicles with their log, now and after every change."""
+    """Send all vehicles with their log and the stations, now and after every change."""
 
     @callback
     def async_send(coordinator: RefuelCoordinator) -> None:
@@ -110,6 +110,7 @@ def ws_subscribe(
             {
                 "config_entry_id": coordinator.config_entry.entry_id,
                 "vehicles": _describe_vehicles(coordinator, connection.user.id),
+                "stations": [asdict(item) for item in coordinator.stations.values()],
             },
         )
 

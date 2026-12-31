@@ -451,6 +451,7 @@ class ZoneSubentryFlow(ConfigSubentryFlow):
                 self._schema, user_input or (subentry.data if subentry else None)
             ),
             errors=errors,
+            last_step=True,
             description_placeholders={"currency": self.hass.config.currency},
         )
 

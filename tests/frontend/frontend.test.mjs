@@ -12,6 +12,12 @@ import {
 } from "../../custom_components/refuel/frontend/data.js";
 import { createEntryValues } from "../../custom_components/refuel/frontend/entry-dialog.js";
 import { Formatter, parseNumber } from "../../custom_components/refuel/frontend/format.js";
+import {
+  chooseFuel,
+  comparePrices,
+  createLowestPrices,
+  findCheapHour,
+} from "../../custom_components/refuel/frontend/prices.js";
 import { TRANSLATIONS } from "../../custom_components/refuel/frontend/strings.js";
 
 const createMonth = (month, distance) => ({
@@ -149,4 +155,45 @@ test("a suggestion fills in what is known", () => {
   const unknown = { ...suggestion, level_after: null };
   assert.ok(!createEntryValues(unknown, true).is_full);
   assert.ok(createEntryValues(unknown, false).is_full);
+});
+
+test("stations are compared by price, those without one come last", () => {
+  const createStation = (name) => ({ name, price_entities: { petrol: name } });
+  const stations = [..."abc"].map(createStation);
+  stations.push({ name: "d", price_entities: { diesel: "d" } });
+  const states = { a: { state: "unavailable" }, b: { state: "1.8" }, c: { state: "1.7" } };
+  const rows = comparePrices(stations, "petrol", states);
+  assert.deepEqual(rows.map(({ station }) => station.name), ["c", "b", "a"]);
+  assert.equal(rows.at(-1).price, null);
+
+  const vehicle = (energy_type, is_own, archived = false) => ({ energy_type, is_own, archived });
+  const vehicles = [vehicle("petrol", false), vehicle("diesel", true), vehicle("petrol", true, true)];
+  assert.equal(chooseFuel(null, stations, vehicles), "diesel");
+  assert.equal(chooseFuel("petrol", stations, vehicles), "petrol");
+  assert.equal(chooseFuel(null, stations, [vehicle("electricity", true)]), "petrol");
+  assert.equal(chooseFuel("petrol", [], vehicles), null);
+});
+
+test("the lowest price of every hour ignores closed stations", () => {
+  const hour = 3600;
+  const histories = [
+    [{ s: "1.9", lu: 0 }, { s: "1.7", lu: 1.5 * hour }, { s: "unavailable", lu: 2.5 * hour }],
+    [{ s: "1.8", lu: 0.5 * hour }],
+  ];
+  assert.deepEqual(
+    createLowestPrices(histories, 0, 3.5 * hour * 1000).map(({ value }) => value),
+    [1.9, 1.8, 1.7, 1.8, 1.8],
+  );
+  assert.deepEqual(createLowestPrices([], 0, hour * 1000), []);
+});
+
+test("the cheap hour does not depend on the trend of the week", () => {
+  const createWeek = (days, advantage) =>
+    Array.from({ length: days * 24 }, (_, index) => ({
+      time: new Date(2026, 4, 1, index).getTime(),
+      value: 2 - Math.floor(index / 24) * 0.05 - (index % 24 === 19 ? advantage : 0),
+    }));
+  assert.equal(findCheapHour(createWeek(7, 0.05)), 19);
+  assert.equal(findCheapHour(createWeek(2, 0.05)), null);
+  assert.equal(findCheapHour(createWeek(7, 0.001)), null);
 });

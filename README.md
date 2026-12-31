@@ -11,6 +11,7 @@ Everything is stored locally in Home Assistant and is part of its backups.
 
 ## Features
 
+- Current prices of your filling stations, and how they changed in the last days
 - A page in the sidebar, made for phones, to add entries and look at charts
 - Any number of vehicles with petrol, diesel, LPG, CNG, hydrogen or electricity
 - Import of the German CSV export of the iOS app GasManager
@@ -58,6 +59,9 @@ the car. No other device or account is needed.
 - **Evaluation** shows costs, distance, price and consumption for the last twelve
   months, a single year or all years. Every chart can also be shown as a table.
 - **Overview** adds up all vehicles. L, kg and kWh stay separate.
+- **Prices** compares the petrol or diesel prices of your [filling
+  stations](#suggestions-for-refuelling) and shows the cheapest price of the last seven
+  days, and at what time it was usually lowest.
 
 Every user of Home Assistant can see and change the log. Only administrators can add
 or change vehicles, pictures and import files. If a user should not see the page, hide it in
@@ -165,8 +169,8 @@ your phone, which Home Assistant already knows. Nothing is sent to other service
 
 1. Create a zone in Home Assistant for each of your filling stations, with a radius of
    about 100 m. It should not contain your home or your workplace.
-2. Choose **Add filling station** on the page of the integration under **Settings >
-   Devices & services**, and select the zone. If you have sensors with the current
+2. Choose **Add filling station** under **Prices** on the Refuel page, and select the
+   zone. If you have sensors with the current
    prices, for example from Tankerkoenig, select them as well.
 3. Assign the vehicle to its drivers under **Users** in the form of the vehicle. Each
    driver needs a person in Home Assistant that is linked to the user and has a phone
