@@ -23,6 +23,12 @@ import {
   createLowestPrices,
   findCheapHour,
 } from "../../custom_components/refuel/frontend/prices.js";
+import {
+  createAssignment,
+  groupByPrice,
+  guessPlace,
+  sumPlaces,
+} from "../../custom_components/refuel/frontend/places.js";
 import { TRANSLATIONS } from "../../custom_components/refuel/frontend/strings.js";
 
 const createMonth = (month, distance) => ({
@@ -246,4 +252,63 @@ test("years add up all vehicles, but keep the units apart", () => {
     { unit: "kWh", value: 40 },
   ]);
   assert.deepEqual(years[1].consumption, [{ unit: "L", value: 10 }]);
+});
+
+const createCharge = (entry_id, unit_price, is_home, quantity = 10) => ({
+  entry_id,
+  unit_price,
+  is_home,
+  quantity,
+  cost: quantity * (unit_price ?? 0.3),
+});
+
+test("charges at home and elsewhere are added up", () => {
+  const [home, away] = sumPlaces([
+    createCharge("a", 0.3, true, 30),
+    createCharge("b", 0.6, false),
+  ]);
+  assert.deepEqual([home.share, home.cost, home.price], [75, 9, 0.3]);
+  assert.deepEqual([away.share, away.cost, away.price], [25, 6, 0.6]);
+});
+
+test("the most frequent price is suggested as the one at home", () => {
+  const groups = groupByPrice([
+    createCharge("a", 0.6, null),
+    createCharge("b", 0.3, null),
+    // Without a price it is calculated.
+    createCharge("c", null, null),
+  ]);
+  assert.deepEqual(groups.map(({ price, isHome }) => [price, isHome]), [
+    [0.3, true],
+    [0.6, false],
+  ]);
+  assert.deepEqual(createAssignment(groups, [true, false]), { home: ["b", "c"], away: ["a"] });
+});
+
+test("assigned charges only change with their price", () => {
+  const groups = groupByPrice([
+    createCharge("new", 0.3, null),
+    createCharge("a", 0.3, true),
+    createCharge("b", 0.3, true),
+    createCharge("exception", 0.3, false),
+    createCharge("c", 0.6, false),
+  ]);
+  assert.deepEqual(createAssignment(groups, [true, false]), { home: ["new"], away: [] });
+  assert.deepEqual(createAssignment(groups, [true, true]), { home: ["new", "c"], away: [] });
+  assert.deepEqual(createAssignment(groups, [false, false]), {
+    home: [],
+    away: ["new", "a", "b", "exception"],
+  });
+});
+
+test("the place of a new charge follows the last one at the same price", () => {
+  const entries = [
+    createCharge("a", 0.3, null),
+    createCharge("b", 0.3, true),
+    createCharge("c", 0.3, false),
+    createCharge("d", null, false),
+  ];
+  assert.equal(guessPlace(entries, 0.3), true);
+  assert.equal(guessPlace(entries, 0.5), null);
+  assert.equal(guessPlace(entries, null), null);
 });

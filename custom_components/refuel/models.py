@@ -152,6 +152,8 @@ class LogEntry:
     is_full: bool = False
     # Tank or battery level in percent afterwards. Takes precedence over is_full.
     level_after: float | None = None
+    # True if an electric car was charged at home, None if that is not known.
+    is_home: bool | None = None
     comment: str | None = None
     entry_id: str = field(default_factory=ulid_now)
 
@@ -184,6 +186,7 @@ class LogEntry:
             "unit_price": self.unit_price,
             "is_full": self.is_full,
             "level_after": self.level_after,
+            "is_home": self.is_home,
             "comment": self.comment,
         }
 

@@ -67,6 +67,7 @@ ENTRY_SCHEMA = probatio.Any(
             probatio.Optional("level_after"): probatio.Any(
                 None, probatio.All(probatio.Coerce(float), probatio.Range(0, 100))
             ),
+            probatio.Optional("is_home"): probatio.Any(None, bool),
         }
     ),
     probatio.Schema(
@@ -87,6 +88,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     """Register the commands."""
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_save_entry)
+    websocket_api.async_register_command(hass, ws_assign_place)
     websocket_api.async_register_command(hass, ws_delete_entry)
     websocket_api.async_register_command(hass, ws_dismiss_suggestion)
     websocket_api.async_register_command(hass, ws_get_picture)
@@ -156,6 +158,28 @@ async def ws_save_entry(
     if (suggestion_id := msg.get("suggestion_id")) is not None:
         await coordinator.async_confirm_suggestion(suggestion_id)
     connection.send_result(msg["id"], {"entry_id": entry.entry_id})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/entry/assign_place",
+        # IDs of the charges at home and elsewhere.
+        probatio.Required("home"): [str],
+        probatio.Required("away"): [str],
+    }
+)
+@websocket_api.async_response
+async def ws_assign_place(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Set where cars were charged. Entries deleted in the meantime are ignored."""
+    if (coordinator := _get_coordinator(hass, connection, msg)) is not None:
+        await coordinator.async_assign_places(
+            dict.fromkeys(msg["home"], True) | dict.fromkeys(msg["away"], False)
+        )
+        connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(

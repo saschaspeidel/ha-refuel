@@ -7,7 +7,7 @@ Created: 2026-12-31
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, override
@@ -34,7 +34,7 @@ from .const import (
     SUBENTRY_TYPE_VEHICLE,
     SUBENTRY_TYPE_ZONE_PRICE,
 )
-from .models import ChargeSession, LogEntry, Station, Suggestion, Vehicle
+from .models import ChargeSession, EntryType, LogEntry, Station, Suggestion, Vehicle
 from .statistics import VehicleStatistics, calculate_statistics
 
 type RefuelConfigEntry = ConfigEntry[RefuelCoordinator]
@@ -194,6 +194,17 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         await self._async_replace_entries(
             [
                 changed if entry.entry_id == changed.entry_id else entry
+                for entry in self.entries
+            ]
+        )
+
+    async def async_assign_places(self, places: Mapping[str, bool]) -> None:
+        """Set by entry ID if charges were at home. Other entries stay as they are."""
+        await self._async_replace_entries(
+            [
+                replace(entry, is_home=places[entry.entry_id])
+                if entry.entry_id in places and entry.entry_type is EntryType.ENERGY
+                else entry
                 for entry in self.entries
             ]
         )

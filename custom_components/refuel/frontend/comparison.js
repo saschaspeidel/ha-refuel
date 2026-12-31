@@ -1,5 +1,6 @@
 /**
- * Comparisons: electric cars with combustion engines, and the years with each other.
+ * Comparisons: electric cars with combustion engines, charging at home with charging
+ * elsewhere, and the years with each other.
  *
  * Author: Sascha Speidel
  * Created: 2026-12-31
@@ -7,6 +8,8 @@
 
 import { listYears, sumMonths } from "./data.js";
 import { h } from "./dom.js";
+import { renderPlaces } from "./places.js";
+import { renderTable } from "./table.js";
 import { renderTiles } from "./views.js";
 
 const COMBUSTION_TYPES = ["petrol", "diesel", "lpg", "cng"];
@@ -82,7 +85,11 @@ export function renderComparison(context, vehicles) {
   if (!vehicles.some((vehicle) => vehicle.entries.length)) {
     return [h("p", { class: "empty" }, t("no_entries"))];
   }
-  return [renderCosts(context, vehicles), renderYears(context, vehicles)];
+  return [
+    renderCosts(context, vehicles),
+    renderPlaces(context, vehicles),
+    renderYears(context, vehicles),
+  ];
 }
 
 /** What 100 km cost with an electric car and with a combustion engine. */
@@ -152,31 +159,6 @@ function renderYears(context, vehicles) {
     ),
     h("small", {}, t("years_note")),
   ];
-}
-
-/** Create a card with a table. The first column names the rows. */
-function renderTable(headings, rows) {
-  return h(
-    "div",
-    { class: "card comparison" },
-    h(
-      "table",
-      {},
-      h("thead", {}, h("tr", {}, headings.map((text) => h("th", { scope: "col" }, text)))),
-      h(
-        "tbody",
-        {},
-        rows.map(([name, ...values]) =>
-          h(
-            "tr",
-            {},
-            h("th", { scope: "row" }, name),
-            values.map((value) => h("td", {}, value)),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 /** Create a select whose choice is kept in the view under the given key. */

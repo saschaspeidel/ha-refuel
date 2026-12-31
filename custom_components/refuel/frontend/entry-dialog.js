@@ -9,6 +9,7 @@ import { findOdometerConflict, findPreviousOdometer } from "./data.js";
 import { createField, createSegments, describeError, numberInput, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { parseNumber, toIsoDate } from "./format.js";
+import { guessPlace } from "./places.js";
 
 const ENERGY = "energy";
 
@@ -64,6 +65,22 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
     numberInput(initial?.level_after === 100 ? "" : format.input(initial?.level_after)),
     t(vehicle.capacity === null ? "level_hint_capacity" : "level_hint"),
   );
+  // Null as long as neither the user nor an earlier charge has told it.
+  let isHome = entry?.is_home ?? null;
+  let isPlaceChosen = Boolean(entry);
+  const places = createSegments(
+    "place",
+    [
+      ["home", t("at_home")],
+      ["away", t("elsewhere")],
+    ],
+    null,
+    (value) => {
+      isHome = value === "home";
+      isPlaceChosen = true;
+    },
+  );
+  const place = h("fieldset", {}, h("legend", {}, t("charged_where")), places);
   const comment = createField(
     t("comment"),
     h("input", { type: "text", autocomplete: "off", value: initial?.comment ?? "" }),
@@ -99,9 +116,20 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
     const isEnergy = entryType === ENERGY;
     numbers.hidden = !isEnergy;
     tank.hidden = !isEnergy;
+    place.hidden = !isEnergy || !isElectric;
     level.element.hidden = isFull;
     cost.setHint(isEnergy ? t("cost_hint") : null);
     updateOdometerHint();
+  }
+
+  /** Select the place of a new charge by its price, until the user chooses one. */
+  function updatePlace() {
+    if (!isPlaceChosen) {
+      isHome = guessPlace(vehicle.entries, parseNumber(unitPrice.input.value));
+    }
+    for (const input of places.querySelectorAll("input")) {
+      input.checked = isHome !== null && (input.value === "home") === isHome;
+    }
   }
 
   /** Show the previous reading, the distance, or that something does not fit. */
@@ -138,6 +166,9 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
   }
 
   connectAmounts(quantity.input, unitPrice.input, cost.input, format, () => entryType === ENERGY);
+  // After connectAmounts, because that can change the price.
+  numbers.addEventListener("input", updatePlace);
+  cost.input.addEventListener("input", updatePlace);
   date.input.addEventListener("input", updateOdometerHint);
   odometer.input.addEventListener("input", updateOdometerHint);
 
@@ -180,6 +211,9 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
         values.unit_price = round(values.cost / values.quantity, 3);
       }
       Object.assign(values, readLevel(read, fail));
+      if (isElectric) {
+        values.is_home = isHome;
+      }
     }
     firstInvalid?.input.focus();
     return firstInvalid ? null : values;
@@ -246,6 +280,7 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
     h("div", { class: "columns" }, date.element, odometer.element),
     numbers,
     cost.element,
+    place,
     tank,
     comment.element,
     message,
@@ -267,6 +302,7 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
     ),
   );
   update();
+  updatePlace();
 }
 
 /** Return the entry that a suggestion stands for. What is not known stays empty. */

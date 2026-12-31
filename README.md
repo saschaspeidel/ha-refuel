@@ -60,7 +60,9 @@ the car. No other device or account is needed.
   months, a single year or all years. Every chart can also be shown as a table.
 - **Overview** adds up all vehicles. L, kg and kWh stay separate.
 - **Comparison** shows what 100 km cost with an electric car and with a combustion
-  engine, and puts costs, distance and consumption of all years next to each other.
+  engine, and puts costs, distance and consumption of all years next to each other. For
+  electric cars it also compares [charging at home and
+  elsewhere](#charging-at-home-and-elsewhere).
 - **Prices** compares the petrol or diesel prices of your [filling
   stations](#suggestions-for-refuelling) and shows the cheapest price of the last seven
   days, and at what time it was usually lowest.
@@ -163,6 +165,16 @@ data:
 Without `suggestion_id` it completes the suggestion whose time overlaps with `start` and
 `end`, or adds a new one. An automation can also be faster than the car. Its values then
 stay, and Refuel only fills the gaps.
+
+## Charging at home and elsewhere
+
+Every charge can say if it was at home. Imported charges do not know it, so choose
+**Assign charges by price** under **Comparison** on the Refuel page and mark the prices
+that you pay at home. All other prices count as elsewhere. Do it again if your tariff
+changes: charges that are already assigned only change if you change their price.
+
+For a new charge, Refuel selects the place where the car was last charged at the same
+price. You can change it in every entry.
 
 ## Suggestions for refuelling
 
