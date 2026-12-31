@@ -26,7 +26,7 @@ ignore = [
 force-sort-within-sections = true
 combine-as-imports = true
 split-on-trailing-comma = false
-known-first-party = ["custom_components"]
+known-first-party = ["custom_components", "homeassistant"]
 
 [tool.mypy]
 python_version = "3.14"

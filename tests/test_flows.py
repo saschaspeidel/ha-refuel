@@ -5,15 +5,15 @@ from collections.abc import Callable
 from typing import Any
 from unittest.mock import patch
 
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
+
+from custom_components.refuel.const import DOMAIN
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER, FlowType
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
-
-from custom_components.refuel.const import DOMAIN
 
 type Upload = Callable[[bytes], str]
 PETROL = {"name": "Benziner", "energy_type": "petrol", "archived": False}

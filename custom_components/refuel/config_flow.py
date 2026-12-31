@@ -11,6 +11,8 @@ from dataclasses import replace
 from types import MappingProxyType
 from typing import Any, override
 
+import probatio
+
 from homeassistant.components.file_upload import process_uploaded_file
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -39,7 +41,6 @@ from homeassistant.helpers.selector import (
     TextSelector,
 )
 from homeassistant.util.ulid import ulid_now
-import probatio
 
 from .const import (
     CONF_ARCHIVED,
