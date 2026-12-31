@@ -1,4 +1,10 @@
 {
+  "common": {
+    "reminder_due": "{name} ist fällig.",
+    "reminder_tomorrow": "{name} ist morgen fällig.",
+    "reminder_days": "{name} ist in {days} Tagen fällig.",
+    "reminder_distance": "{name} ist in {distance} km fällig."
+  },
   "config": {
     "step": {
       "user": {

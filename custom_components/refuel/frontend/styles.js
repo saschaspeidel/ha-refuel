@@ -147,6 +147,8 @@ footer .danger { color: var(--error-color); margin-right: auto; }
 .main, .side { display: grid; }
 .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .call { color: var(--primary-color); font-weight: 500; }
+.due { color: var(--error-color); font-weight: 500; }
+.soon { font-weight: 500; }
 .side { justify-items: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Figures */

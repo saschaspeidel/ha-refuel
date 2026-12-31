@@ -45,4 +45,5 @@ SIGNAL_SUGGESTED: Final = f"{DOMAIN}_suggested"
 STORAGE_KEY: Final = DOMAIN
 STORAGE_KEY_CHARGING: Final = f"{DOMAIN}.charging"
 STORAGE_KEY_PICTURES: Final = f"{DOMAIN}.pictures"
+STORAGE_KEY_REMINDERS: Final = f"{DOMAIN}.reminders"
 STORAGE_VERSION: Final = 1

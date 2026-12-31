@@ -1,6 +1,9 @@
 {
   "domain": "refuel",
   "name": "Refuel",
+  "after_dependencies": [
+    "mobile_app"
+  ],
   "codeowners": [
     "@saschaspeidel"
   ],
@@ -18,5 +21,5 @@
   "issue_tracker": "https://github.com/saschaspeidel/ha-refuel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.11.0"
+  "version": "0.12.0"
 }

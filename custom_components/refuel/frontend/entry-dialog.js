@@ -6,7 +6,14 @@
  */
 
 import { findOdometerConflict, findPreviousOdometer } from "./data.js";
-import { createField, createSegments, describeError, numberInput, openDialog } from "./dialog.js";
+import {
+  createConfirmButton,
+  createField,
+  createSegments,
+  describeError,
+  numberInput,
+  openDialog,
+} from "./dialog.js";
 import { h } from "./dom.js";
 import { parseNumber, toIsoDate } from "./format.js";
 import { guessPlace } from "./places.js";
@@ -289,11 +296,11 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
       "footer",
       {},
       entry &&
-        createDeleteButton(t("delete"), t("delete_confirm"), () =>
+        createConfirmButton(t("delete"), t("delete_confirm"), () =>
           run({ type: "refuel/entry/delete", entry_id: entry.entry_id }),
         ),
       suggestion &&
-        createDeleteButton(t("dismiss"), t("dismiss_confirm"), () =>
+        createConfirmButton(t("dismiss"), t("dismiss_confirm"), () =>
           run({
             type: "refuel/suggestion/dismiss",
             suggestion_id: suggestion.suggestion_id,
@@ -321,32 +328,6 @@ export function createEntryValues(suggestion, isElectric) {
     level_after: suggestion.level_after,
     comment: suggestion.comment,
   };
-}
-
-/** Create a button that has to be pressed twice. */
-function createDeleteButton(label, question, onconfirm) {
-  let isArmed = false;
-  const button = h(
-    "button",
-    {
-      type: "button",
-      class: "danger",
-      onclick: () => {
-        if (isArmed) {
-          onconfirm();
-          return;
-        }
-        isArmed = true;
-        button.textContent = question;
-      },
-      onblur: () => {
-        isArmed = false;
-        button.textContent = label;
-      },
-    },
-    label,
-  );
-  return button;
 }
 
 /**

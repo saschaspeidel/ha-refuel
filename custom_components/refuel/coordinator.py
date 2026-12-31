@@ -29,12 +29,22 @@ from .const import (
     STORAGE_KEY,
     STORAGE_KEY_CHARGING,
     STORAGE_KEY_PICTURES,
+    STORAGE_KEY_REMINDERS,
     STORAGE_VERSION,
     SUBENTRY_TYPE_STATION,
     SUBENTRY_TYPE_VEHICLE,
     SUBENTRY_TYPE_ZONE_PRICE,
 )
-from .models import ChargeSession, EntryType, LogEntry, Station, Suggestion, Vehicle
+from .entity_states import parse_number
+from .models import (
+    ChargeSession,
+    EntryType,
+    LogEntry,
+    Reminder,
+    Station,
+    Suggestion,
+    Vehicle,
+)
 from .statistics import VehicleStatistics, calculate_statistics
 
 type RefuelConfigEntry = ConfigEntry[RefuelCoordinator]
@@ -57,6 +67,11 @@ def get_picture_store(hass: HomeAssistant) -> Store[dict[str, str]]:
 def get_charging_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
     """Return the store that holds the suggestions and the running charges."""
     return Store(hass, STORAGE_VERSION, STORAGE_KEY_CHARGING)
+
+
+def get_reminder_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
+    """Return the store that holds the reminders."""
+    return Store(hass, STORAGE_VERSION, STORAGE_KEY_REMINDERS)
 
 
 @callback
@@ -92,10 +107,12 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         self._store = get_store(hass)
         self._picture_store = get_picture_store(hass)
         self._charging_store = get_charging_store(hass)
+        self._reminder_store = get_reminder_store(hass)
         self.entries: list[LogEntry] = []
         # JPEG files as base64 by vehicle ID.
         self.pictures: dict[str, str] = {}
         self.suggestions: list[Suggestion] = []
+        self.reminders: list[Reminder] = []
         # Running charges by vehicle ID.
         self.sessions: dict[str, ChargeSession] = {}
         # Prices by the entity ID of the zone.
@@ -132,6 +149,13 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
                 vehicle_id: ChargeSession.from_dict(session)
                 for vehicle_id, session in charging["sessions"].items()
             }
+        if reminders := await self._reminder_store.async_load():
+            self.reminders = [
+                Reminder.from_dict(item)
+                for item in reminders["reminders"]
+                # A vehicle can be deleted while the integration is disabled.
+                if item["vehicle_id"] in self.vehicles
+            ]
 
     @override
     async def _async_update_data(self) -> dict[str, VehicleStatistics]:
@@ -168,6 +192,23 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
                 translation_placeholders={"device_id": device_id},
             )
         return vehicle_id
+
+    @callback
+    def async_get_odometer(self, vehicle_id: str) -> float | None:
+        """Return the highest known odometer reading, from the log or the car."""
+        readings = [
+            entry.odometer
+            for entry in self.entries
+            if entry.vehicle_id == vehicle_id and entry.odometer is not None
+        ]
+        entity_id = self.vehicles[vehicle_id].odometer_entity
+        if (
+            entity_id is not None
+            and (state := self.hass.states.get(entity_id)) is not None
+            and (reading := parse_number(state)) is not None
+        ):
+            readings.append(reading)
+        return max(readings, default=None)
 
     def without_known(self, candidates: Iterable[LogEntry]) -> list[LogEntry]:
         """Return the candidates that are not in the log yet.
@@ -328,6 +369,26 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
             }
         )
 
+    async def async_save_reminder(self, reminder: Reminder) -> None:
+        """Add a reminder, or replace the one that has the same ID."""
+        reminders = {item.reminder_id: item for item in self.reminders}
+        reminders[reminder.reminder_id] = reminder
+        await self._async_replace_reminders(list(reminders.values()))
+
+    async def async_delete_reminder(self, reminder_id: str) -> None:
+        """Delete a reminder."""
+        await self._async_replace_reminders(
+            [item for item in self.reminders if item.reminder_id != reminder_id]
+        )
+
+    async def _async_replace_reminders(self, reminders: list[Reminder]) -> None:
+        """Save the reminders and update open pages."""
+        self.reminders = reminders
+        self.async_update_listeners()
+        await self._reminder_store.async_save(
+            {"reminders": [item.as_dict() for item in reminders]}
+        )
+
     async def async_purge_removed_vehicles(self) -> None:
         """Delete all data of vehicles that were removed since the setup."""
         removed = self.vehicles.keys() - self.config_entry.subentries.keys()
@@ -341,6 +402,9 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
             for vehicle_id in removed:
                 self.sessions.pop(vehicle_id, None)
             await self.async_save_charging()
+            await self._async_replace_reminders(
+                [item for item in self.reminders if item.vehicle_id not in removed]
+            )
         if removed & self.pictures.keys():
             await self._async_replace_pictures(
                 {

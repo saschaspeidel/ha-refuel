@@ -17,6 +17,7 @@ import {
 } from "./data.js";
 import { h, icon, iconButton } from "./dom.js";
 import { fromIsoDate, toIsoDate } from "./format.js";
+import { renderDueReminders } from "./reminders.js";
 
 const TYPE_ICONS = { car_wash: "car-wash", tyre_change: "tire" };
 
@@ -34,6 +35,7 @@ export function renderVehicles(context, vehicles) {
     h("button", { type: "button", onclick }, icon(name), label);
   return [
     renderSuggestions(context, active, true),
+    renderDueReminders(context, active, true),
     !vehicles.length &&
       h("p", { class: "empty" }, t(context.isAdmin ? "no_vehicles" : "no_vehicles_user")),
     // The headings only help if there is something to tell apart.
@@ -180,9 +182,12 @@ export function renderOverview(context, vehicles) {
 export function renderEntries(context, vehicle) {
   const { t, format } = context;
   const { entries, statistics } = vehicle;
-  const suggestions = renderSuggestions(context, [vehicle]);
+  const notices = [
+    renderSuggestions(context, [vehicle]),
+    !vehicle.archived && renderDueReminders(context, [vehicle]),
+  ];
   if (!entries.length) {
-    return [suggestions, h("p", { class: "empty" }, t("no_entries"))];
+    return [notices, h("p", { class: "empty" }, t("no_entries"))];
   }
   const years = new Map();
   for (const entry of entries) {
@@ -190,7 +195,7 @@ export function renderEntries(context, vehicle) {
     years.set(year, [...(years.get(year) ?? []), entry]);
   }
   return [
-    suggestions,
+    notices,
     h(
       "p",
       { class: "summary" },
