@@ -27,12 +27,14 @@
             "energy_type": "Antriebsart",
             "capacity": "Tank- oder Akkugröße",
             "archived": "Archiviert",
-            "initial_odometer": "Kilometerstand zu Beginn"
+            "initial_odometer": "Kilometerstand zu Beginn",
+            "users": "Benutzer"
           },
           "data_description": {
             "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
-            "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen."
+            "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
+            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Sehen und ändern können es weiterhin alle."
           }
         },
         "reconfigure": {
@@ -43,12 +45,14 @@
             "energy_type": "Antriebsart",
             "capacity": "Tank- oder Akkugröße",
             "archived": "Archiviert",
-            "initial_odometer": "Kilometerstand zu Beginn"
+            "initial_odometer": "Kilometerstand zu Beginn",
+            "users": "Benutzer"
           },
           "data_description": {
             "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
-            "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen."
+            "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
+            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Sehen und ändern können es weiterhin alle."
           }
         },
         "charging": {

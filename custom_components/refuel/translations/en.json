@@ -27,12 +27,14 @@
             "energy_type": "Energy type",
             "capacity": "Tank or battery size",
             "archived": "Archived",
-            "initial_odometer": "Odometer at the start"
+            "initial_odometer": "Odometer at the start",
+            "users": "Users"
           },
           "data_description": {
             "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
-            "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry."
+            "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry.",
+            "users": "Who drives it. The Refuel page lists the vehicle first for these users. Everybody can still see and change it."
           }
         },
         "reconfigure": {
@@ -43,12 +45,14 @@
             "energy_type": "Energy type",
             "capacity": "Tank or battery size",
             "archived": "Archived",
-            "initial_odometer": "Odometer at the start"
+            "initial_odometer": "Odometer at the start",
+            "users": "Users"
           },
           "data_description": {
             "capacity": "Litres, kilograms for CNG and hydrogen, or usable kWh. Needed to calculate the consumption when the tank or battery was not filled completely.",
             "archived": "For sold vehicles. Keeps the log, but removes the sensors.",
-            "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry."
+            "initial_odometer": "Reading before the first entry. Leave it empty to count from the first entry.",
+            "users": "Who drives it. The Refuel page lists the vehicle first for these users. Everybody can still see and change it."
           }
         },
         "charging": {

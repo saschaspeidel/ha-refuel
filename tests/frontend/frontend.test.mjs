@@ -7,6 +7,7 @@ import { createScale } from "../../custom_components/refuel/frontend/charts.js";
 import {
   createBuckets,
   findOdometerConflict,
+  sortOwnFirst,
   sumMonths,
 } from "../../custom_components/refuel/frontend/data.js";
 import { createEntryValues } from "../../custom_components/refuel/frontend/entry-dialog.js";
@@ -86,6 +87,13 @@ test("the last months of an archived vehicle end with its log", () => {
   const vehicle = { archived: true, months: [createMonth("2019-01", 100)] };
   const buckets = createBuckets([vehicle], "recent", "2026-03");
   assert.deepEqual([buckets[0].key, buckets.at(-1).key], ["2018-02", "2019-01"]);
+});
+
+test("the own vehicles come first and keep their order", () => {
+  const vehicles = [["a", false], ["b", true], ["c", false], ["d", true]].map(
+    ([name, is_own]) => ({ name, is_own }),
+  );
+  assert.equal(sortOwnFirst(vehicles).map(({ name }) => name).join(""), "bdac");
 });
 
 test("odometer readings that contradict the date are found", () => {

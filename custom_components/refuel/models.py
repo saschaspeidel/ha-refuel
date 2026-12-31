@@ -27,6 +27,7 @@ from .const import (
     CONF_LICENSE_PLATE,
     CONF_LOCATION_ENTITY,
     CONF_ODOMETER_ENTITY,
+    CONF_USERS,
 )
 
 
@@ -64,6 +65,8 @@ class Vehicle:
     # Name of the vehicle in imported files, used to recognise it next time.
     import_name: str | None = None
     archived: bool = False
+    # IDs of the Home Assistant users who drive it. The page lists it first for them.
+    users: tuple[str, ...] = ()
     # Entities of the car, used to notice when it was charged.
     charging_entity: str | None = None
     level_entity: str | None = None
@@ -88,6 +91,7 @@ class Vehicle:
             initial_odometer=data.get(CONF_INITIAL_ODOMETER),
             import_name=data.get(CONF_IMPORT_NAME),
             archived=data.get(CONF_ARCHIVED, False),
+            users=tuple(data.get(CONF_USERS, ())),
             charging_entity=data.get(CONF_CHARGING_ENTITY),
             level_entity=data.get(CONF_LEVEL_ENTITY),
             odometer_entity=data.get(CONF_ODOMETER_ENTITY),

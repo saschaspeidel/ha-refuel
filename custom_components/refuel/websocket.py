@@ -109,7 +109,7 @@ def ws_subscribe(
             msg["id"],
             {
                 "config_entry_id": coordinator.config_entry.entry_id,
-                "vehicles": _describe_vehicles(coordinator),
+                "vehicles": _describe_vehicles(coordinator, connection.user.id),
             },
         )
 
@@ -277,8 +277,10 @@ def _check_entry_exists(
     return False
 
 
-def _describe_vehicles(coordinator: RefuelCoordinator) -> list[dict[str, Any]]:
-    """Return everything that the page shows."""
+def _describe_vehicles(
+    coordinator: RefuelCoordinator, user_id: str
+) -> list[dict[str, Any]]:
+    """Return everything that the page shows to a user."""
     entries = coordinator.entries_by_vehicle()
     return [
         {
@@ -292,6 +294,7 @@ def _describe_vehicles(coordinator: RefuelCoordinator) -> list[dict[str, Any]]:
                 )
                 if suggestion.vehicle_id == vehicle_id
             ],
+            "is_own": user_id in vehicle.users,
             "picture_hash": _hash_picture(coordinator.pictures.get(vehicle_id)),
         }
         for vehicle_id, vehicle in coordinator.vehicles.items()
