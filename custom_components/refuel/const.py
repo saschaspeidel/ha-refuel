@@ -25,4 +25,5 @@ CONF_LICENSE_PLATE: Final = "license_plate"
 SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
 
 STORAGE_KEY: Final = DOMAIN
+STORAGE_KEY_PICTURES: Final = f"{DOMAIN}.pictures"
 STORAGE_VERSION: Final = 1

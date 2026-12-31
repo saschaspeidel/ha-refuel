@@ -10,6 +10,7 @@ import { describeError } from "./dialog.js";
 import { h, iconButton } from "./dom.js";
 import { openEntryDialog } from "./entry-dialog.js";
 import { openImportDialog, openVehicleDialog } from "./flow-dialog.js";
+import { openPictureDialog } from "./picture-dialog.js";
 import { Formatter } from "./format.js";
 import { createTranslate } from "./strings.js";
 import { STYLES } from "./styles.js";
@@ -31,6 +32,8 @@ class RefuelPanel extends HTMLElement {
   #narrow = false;
   #route = { prefix: "/refuel", path: "" };
   #data = null;
+  // Pictures as data URL by their hash.
+  #pictures = new Map();
   #unsubscribe = null;
   #retryTimer = null;
   // Increases with every new subscription, so that outdated ones can be noticed.
@@ -119,6 +122,7 @@ class RefuelPanel extends HTMLElement {
           if (id === this.#subscriptionId) {
             this.#data = data;
             this.#render();
+            this.#loadPictures();
           }
         },
         { type: "refuel/subscribe" },
@@ -136,6 +140,33 @@ class RefuelPanel extends HTMLElement {
     }
   }
 
+  /** Load the pictures that are new or have changed, and forget the others. */
+  async #loadPictures() {
+    const vehicles = this.#data.vehicles.filter((vehicle) => vehicle.picture_hash);
+    const hashes = new Set(vehicles.map((vehicle) => vehicle.picture_hash));
+    for (const hash of this.#pictures.keys()) {
+      if (!hashes.has(hash)) {
+        this.#pictures.delete(hash);
+      }
+    }
+    const missing = vehicles.filter((vehicle) => !this.#pictures.has(vehicle.picture_hash));
+    // A picture that cannot be loaded is left out and tried again with the next change.
+    await Promise.allSettled(
+      missing.map(async ({ vehicle_id, picture_hash }) => {
+        const { picture } = await this.#hass.callWS({
+          type: "refuel/picture/get",
+          vehicle_id,
+        });
+        if (picture) {
+          this.#pictures.set(picture_hash, `data:image/jpeg;base64,${picture}`);
+        }
+      }),
+    );
+    if (missing.length) {
+      this.#render();
+    }
+  }
+
   /** Return the tools that the views and dialogs share. */
   #createContext() {
     const hass = this.#hass;
@@ -146,6 +177,7 @@ class RefuelPanel extends HTMLElement {
       hass,
       root: this.shadowRoot,
       view: this.#view,
+      pictures: this.#pictures,
       isAdmin: hass.user.is_admin,
       configEntryId: this.#data?.config_entry_id,
       callWS: (message) => this.#hass.callWS(message),
@@ -153,6 +185,7 @@ class RefuelPanel extends HTMLElement {
       link: (path, attributes, ...children) => this.#createLink(path, attributes, ...children),
       editEntry: (vehicle, entry) => openEntryDialog(context, vehicle, entry),
       editVehicle: (vehicleId) => openVehicleDialog(context, vehicleId),
+      editPicture: (vehicle) => openPictureDialog(context, vehicle),
       importFile: () => openImportDialog(context),
       exportLog: (vehicleId) => this.#export(t, vehicleId),
     };
@@ -242,6 +275,8 @@ class RefuelPanel extends HTMLElement {
       if (vehicle) {
         actions = [
           iconButton("export", t("export"), () => context.exportLog(vehicleId)),
+          context.isAdmin &&
+            iconButton("camera", t("picture"), () => context.editPicture(vehicle)),
           context.isAdmin &&
             iconButton("pencil", t("edit_vehicle"), () => context.editVehicle(vehicleId)),
         ];

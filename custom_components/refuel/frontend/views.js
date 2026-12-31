@@ -58,6 +58,8 @@ function renderVehicleCard(context, vehicle) {
   return h(
     "div",
     { class: "card vehicle" },
+    context.pictures.has(vehicle.picture_hash) &&
+      h("img", { src: context.pictures.get(vehicle.picture_hash), alt: "" }),
     context.link(
       `/vehicle/${vehicle.vehicle_id}`,
       {},

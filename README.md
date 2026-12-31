@@ -35,12 +35,14 @@ Home Assistant 2026.10 or newer.
 - The plus adds a refuelling or charge, a car wash or a tyre change. Tap an entry to
   change or delete it.
 - Enter two of quantity, price and total, the third is calculated.
+- The camera adds a picture of the vehicle. It is scaled down, freed of its metadata
+  such as the location, and stored in Home Assistant.
 - **Evaluation** shows costs, distance, price and consumption for the last twelve
   months, a single year or all years. Every chart can also be shown as a table.
 - **Overview** adds up all vehicles. L, kg and kWh stay separate.
 
 Every user of Home Assistant can see and change the log. Only administrators can add
-or change vehicles and import files. If a user should not see the page, hide it in
+or change vehicles, pictures and import files. If a user should not see the page, hide it in
 their sidebar; this does not restrict access.
 
 ## Vehicles
@@ -74,8 +76,8 @@ Choose **Import** on the Refuel page, or **Configure** on the page of the integr
 ## Export
 
 Use the export button of a vehicle, or **Export all** in the list of vehicles.
-The file contains all entries and vehicle details. Refuel imports it again
-without loss.
+The file contains all entries and vehicle details, but no pictures. Refuel imports it
+again without loss.
 
 For automations there is the action `refuel.export_log`. It returns `file_name`
 and `content`. Without `device_id` it exports all vehicles.

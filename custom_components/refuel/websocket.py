@@ -6,7 +6,10 @@ Created: 2026-12-31
 
 from __future__ import annotations
 
+from base64 import b64decode
+import binascii
 from dataclasses import asdict
+from hashlib import sha256
 from typing import Any
 
 import probatio
@@ -23,6 +26,24 @@ from .sensor import ENERGY_UNITS
 from .statistics import VehicleStatistics, calculate_history
 
 ERR_NOT_LOADED = "not_loaded"
+
+# The page scales pictures down to a fraction of this.
+MAX_PICTURE_LENGTH = 1_000_000
+JPEG_START = b"\xff\xd8\xff"
+
+
+def _validate_picture(value: Any) -> str:
+    """Validate a JPEG file in base64."""
+    if not isinstance(value, str) or len(value) > MAX_PICTURE_LENGTH:
+        raise probatio.Invalid("Not a picture of a valid size")
+    try:
+        content = b64decode(value, validate=True)
+    except binascii.Error as err:
+        raise probatio.Invalid("Not valid base64") from err
+    if not content.startswith(JPEG_START):
+        raise probatio.Invalid("Not a JPEG file")
+    return value
+
 
 _NOT_NEGATIVE = probatio.All(probatio.Coerce(float), probatio.Range(min=0))
 _COMMON_FIELDS = {
@@ -67,6 +88,8 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_save_entry)
     websocket_api.async_register_command(hass, ws_delete_entry)
+    websocket_api.async_register_command(hass, ws_get_picture)
+    websocket_api.async_register_command(hass, ws_set_picture)
 
 
 @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/subscribe"})
@@ -116,8 +139,7 @@ async def ws_save_entry(
     if (coordinator := _get_coordinator(hass, connection, msg)) is None:
         return
     values = msg["entry"]
-    if values["vehicle_id"] not in coordinator.vehicles:
-        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown vehicle")
+    if not _check_vehicle_exists(coordinator, connection, msg, values["vehicle_id"]):
         return
     if (entry_id := msg.get("entry_id")) is None:
         entry = LogEntry(**values)
@@ -150,6 +172,49 @@ async def ws_delete_entry(
         connection.send_result(msg["id"])
 
 
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/picture/get",
+        probatio.Required("vehicle_id"): str,
+    }
+)
+@callback
+def ws_get_picture(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the picture of a vehicle."""
+    if (coordinator := _get_coordinator(hass, connection, msg)) is None:
+        return
+    if _check_vehicle_exists(coordinator, connection, msg, msg["vehicle_id"]):
+        picture = coordinator.pictures.get(msg["vehicle_id"])
+        connection.send_result(msg["id"], {"picture": picture})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/picture/set",
+        probatio.Required("vehicle_id"): str,
+        # None deletes the picture.
+        probatio.Required("picture"): probatio.Any(None, _validate_picture),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_picture(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Save or delete the picture of a vehicle."""
+    if (coordinator := _get_coordinator(hass, connection, msg)) is None:
+        return
+    if _check_vehicle_exists(coordinator, connection, msg, msg["vehicle_id"]):
+        await coordinator.async_set_picture(msg["vehicle_id"], msg["picture"])
+        connection.send_result(msg["id"])
+
+
 @callback
 def _get_coordinator(
     hass: HomeAssistant,
@@ -160,6 +225,20 @@ def _get_coordinator(
     if (coordinator := async_get_coordinator(hass)) is None:
         connection.send_error(msg["id"], ERR_NOT_LOADED, "Refuel is not loaded")
     return coordinator
+
+
+@callback
+def _check_vehicle_exists(
+    coordinator: RefuelCoordinator,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    vehicle_id: str,
+) -> bool:
+    """Return if the vehicle exists, and send an error if not."""
+    if vehicle_id in coordinator.vehicles:
+        return True
+    connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown vehicle")
+    return False
 
 
 @callback
@@ -179,9 +258,19 @@ def _describe_vehicles(coordinator: RefuelCoordinator) -> list[dict[str, Any]]:
     """Return everything that the page shows."""
     entries = coordinator.entries_by_vehicle()
     return [
-        _describe_vehicle(vehicle, coordinator.data[vehicle_id], entries[vehicle_id])
+        {
+            **_describe_vehicle(
+                vehicle, coordinator.data[vehicle_id], entries[vehicle_id]
+            ),
+            "picture_hash": _hash_picture(coordinator.pictures.get(vehicle_id)),
+        }
         for vehicle_id, vehicle in coordinator.vehicles.items()
     ]
+
+
+def _hash_picture(picture: str | None) -> str | None:
+    """Return a hash that tells the page when to load the picture again."""
+    return sha256(picture.encode()).hexdigest()[:12] if picture else None
 
 
 def _describe_vehicle(

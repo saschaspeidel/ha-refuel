@@ -15,7 +15,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN, LOGGER, STORAGE_KEY, STORAGE_VERSION, SUBENTRY_TYPE_VEHICLE
+from .const import (
+    DOMAIN,
+    LOGGER,
+    STORAGE_KEY,
+    STORAGE_KEY_PICTURES,
+    STORAGE_VERSION,
+    SUBENTRY_TYPE_VEHICLE,
+)
 from .models import LogEntry, Vehicle
 from .statistics import VehicleStatistics, calculate_statistics
 
@@ -26,6 +33,14 @@ type RefuelStore = Store[dict[str, list[dict[str, Any]]]]
 def get_store(hass: HomeAssistant) -> RefuelStore:
     """Return the store that holds the log entries."""
     return Store(hass, STORAGE_VERSION, STORAGE_KEY)
+
+
+def get_picture_store(hass: HomeAssistant) -> Store[dict[str, str]]:
+    """Return the store that holds the pictures by vehicle ID.
+
+    They have a file of their own, so that saving the log does not write them again.
+    """
+    return Store(hass, STORAGE_VERSION, STORAGE_KEY_PICTURES)
 
 
 @callback
@@ -49,7 +64,10 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
             hass, LOGGER, config_entry=config_entry, name=DOMAIN, update_interval=None
         )
         self._store = get_store(hass)
+        self._picture_store = get_picture_store(hass)
         self.entries: list[LogEntry] = []
+        # JPEG files as base64 by vehicle ID.
+        self.pictures: dict[str, str] = {}
         # Vehicles as they were when the config entry was set up. The config
         # entry is reloaded whenever they change.
         self.vehicles = {
@@ -63,6 +81,7 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         """Load the log entries."""
         if stored := await self._store.async_load():
             self.entries = [LogEntry.from_dict(entry) for entry in stored["entries"]]
+        self.pictures = await self._picture_store.async_load() or {}
 
     @override
     async def _async_update_data(self) -> dict[str, VehicleStatistics]:
@@ -122,12 +141,34 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
             [entry for entry in self.entries if entry.entry_id != entry_id]
         )
 
+    async def async_set_picture(self, vehicle_id: str, picture: str | None) -> None:
+        """Save the picture of a vehicle, or delete it."""
+        pictures = {**self.pictures}
+        pictures.pop(vehicle_id, None)
+        if picture is not None:
+            pictures[vehicle_id] = picture
+        await self._async_replace_pictures(pictures)
+
+    async def _async_replace_pictures(self, pictures: dict[str, str]) -> None:
+        """Save the pictures and update open pages."""
+        self.pictures = pictures
+        await self._picture_store.async_save(pictures)
+        self.async_update_listeners()
+
     async def async_purge_removed_vehicles(self) -> None:
-        """Delete the log of vehicles that were removed since the setup."""
+        """Delete log and picture of vehicles that were removed since the setup."""
         removed = self.vehicles.keys() - self.config_entry.subentries.keys()
         if removed:
             await self._async_replace_entries(
                 [entry for entry in self.entries if entry.vehicle_id not in removed]
+            )
+        if removed & self.pictures.keys():
+            await self._async_replace_pictures(
+                {
+                    vehicle_id: picture
+                    for vehicle_id, picture in self.pictures.items()
+                    if vehicle_id not in removed
+                }
             )
 
     async def _async_replace_entries(self, entries: list[LogEntry]) -> None:
