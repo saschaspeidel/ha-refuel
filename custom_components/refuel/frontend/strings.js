@@ -151,6 +151,10 @@ const en = {
   quantity_estimated: "Estimated from the battery level, without losses.",
   entity_search: "Search by name",
   invalid_entity: "Choose an entity from the list.",
+  last_entry: "Last entry",
+  card_description:
+    "Last entry and consumption of a vehicle, with a button to add an entry.",
+  card_choose_vehicle: "Choose a vehicle in the settings of the card.",
 };
 
 const de = {
@@ -301,6 +305,10 @@ const de = {
   quantity_estimated: "Aus dem Akkustand geschätzt, ohne Ladeverluste.",
   entity_search: "Nach Name suchen",
   invalid_entity: "Wähle eine Entität aus der Liste.",
+  last_entry: "Letzter Eintrag",
+  card_description:
+    "Letzter Eintrag und Verbrauch eines Fahrzeugs, mit einem Knopf zum Erfassen.",
+  card_choose_vehicle: "Wähle in den Einstellungen der Karte ein Fahrzeug aus.",
 };
 
 export const TRANSLATIONS = { en, de };

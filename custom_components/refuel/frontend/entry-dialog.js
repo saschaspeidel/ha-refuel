@@ -18,6 +18,7 @@ const ENERGY = "energy";
  * @param {object} vehicle
  * @param {object|null} entry The entry to change, or null for a new one.
  * @param {object|null} suggestion The charge or fill that the new entry confirms.
+ * @returns {HTMLDialogElement}
  */
 export function openEntryDialog(context, vehicle, entry = null, suggestion = null) {
   const { t, format } = context;
@@ -303,6 +304,7 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
   );
   update();
   updatePlace();
+  return dialog;
 }
 
 /** Return the entry that a suggestion stands for. What is not known stays empty. */

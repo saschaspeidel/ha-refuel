@@ -51,6 +51,16 @@ export function iconButton(name, label, onclick, attributes = {}) {
   );
 }
 
+/** Open another page of Home Assistant without loading everything again. */
+export function navigate(url, replace = false) {
+  if (replace) {
+    history.replaceState(history.state, "", url);
+  } else {
+    history.pushState(null, "", url);
+  }
+  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace } }));
+}
+
 function setAttributes(element, attributes) {
   for (const [name, value] of Object.entries(attributes)) {
     if (value === false || value === null || value === undefined) {

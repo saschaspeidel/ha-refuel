@@ -13,7 +13,11 @@ from pytest_homeassistant_custom_component.typing import (
 
 from custom_components.refuel.const import DOMAIN
 from custom_components.refuel.models import LogEntry
-from homeassistant.components.frontend import DATA_PANELS, async_panel_exists
+from homeassistant.components.frontend import (
+    DATA_EXTRA_MODULE_URL,
+    DATA_PANELS,
+    async_panel_exists,
+)
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigEntryDisabler,
@@ -102,6 +106,29 @@ async def test_panel(
     assert async_panel_exists(hass, DOMAIN)
     await hass.config_entries.async_remove(entry_id)
     assert not async_panel_exists(hass, DOMAIN)
+
+
+async def test_card(
+    hass: HomeAssistant,
+    entry_with_car: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """Test that dashboards load the card as long as the integration is in use."""
+    (url,) = hass.data[DATA_EXTRA_MODULE_URL].urls
+    client = await hass_client()
+    response = await client.get(url)
+    assert response.status == 200
+    assert "refuel-card" in await response.text()
+
+    entry_id = entry_with_car.entry_id
+    assert await hass.config_entries.async_reload(entry_id)
+    assert hass.data[DATA_EXTRA_MODULE_URL].urls == {url}
+    await hass.config_entries.async_set_disabled_by(entry_id, ConfigEntryDisabler.USER)
+    assert not hass.data[DATA_EXTRA_MODULE_URL].urls
+    await hass.config_entries.async_set_disabled_by(entry_id, None)
+    assert hass.data[DATA_EXTRA_MODULE_URL].urls == {url}
+    await hass.config_entries.async_remove(entry_id)
+    assert not hass.data[DATA_EXTRA_MODULE_URL].urls
 
 
 async def test_edit_log(
