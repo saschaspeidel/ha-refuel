@@ -21,5 +21,8 @@ CONF_IMPORT_NAME: Final = "import_name"
 CONF_INITIAL_ODOMETER: Final = "initial_odometer"
 CONF_LICENSE_PLATE: Final = "license_plate"
 
+# Sent with the coordinator as argument after every change of the log or a vehicle.
+SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
+
 STORAGE_KEY: Final = DOMAIN
 STORAGE_VERSION: Final = 1

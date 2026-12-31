@@ -4,3 +4,5 @@ pytest-homeassistant-custom-component==0.13.375
 habluetooth==7.1.2
 mypy==2.5.0
 ruff==0.17.8
+# As pinned by Home Assistant 2026.10.4, needed to register the page in the sidebar
+home-assistant-frontend==20260930.5

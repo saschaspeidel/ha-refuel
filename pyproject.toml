@@ -32,3 +32,6 @@ known-first-party = ["custom_components", "homeassistant"]
 python_version = "3.14"
 strict = true
 explicit_package_bases = true
+# Home Assistant is used the way its own integrations use it, for example
+# websocket_api.websocket_command, which is imported there from a submodule.
+implicit_reexport = true

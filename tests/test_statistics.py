@@ -5,13 +5,13 @@ from datetime import date
 import pytest
 
 from custom_components.refuel.models import EnergyType, EntryType, LogEntry, Vehicle
-from custom_components.refuel.statistics import calculate_statistics
+from custom_components.refuel.statistics import calculate_history, calculate_statistics
 
 
-def _vehicle(**kwargs: float | None) -> Vehicle:
-    return Vehicle(
-        vehicle_id="car", name="Car", energy_type=EnergyType.PETROL, **kwargs
-    )
+def _vehicle(
+    energy_type: EnergyType = EnergyType.PETROL, **kwargs: float | None
+) -> Vehicle:
+    return Vehicle(vehicle_id="car", name="Car", energy_type=energy_type, **kwargs)
 
 
 def _fill(odometer: float, quantity: float, **kwargs: object) -> LogEntry:
@@ -122,3 +122,49 @@ def test_distance_without_start() -> None:
     result = calculate_statistics(_vehicle(), [_fill(1000, 50), _fill(1500, 25)])
     assert result.distance == 500
     assert result.cost_per_km == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize("start", [None, 400])
+def test_months_match_totals(start: float | None) -> None:
+    """Test that the sums of the months are the totals of the vehicle."""
+    vehicle = _vehicle(initial_odometer=start)
+    entries = [
+        _fill(1600, 30, date=date(2024, 3, 5)),
+        _fill(1000, 50, date=date(2024, 1, 31)),
+        _fill(1300, 12, date=date(2024, 3, 1)),
+    ]
+    months = calculate_history(vehicle, entries).months
+    total = calculate_statistics(vehicle, entries)
+    assert list(months) == ["2024-01", "2024-03"]
+    assert months["2024-03"].distance == 600
+    assert sum(month.distance for month in months.values()) == total.distance
+    assert sum(month.energy_cost for month in months.values()) == total.energy_cost
+    distance_cost = sum(month.distance_cost for month in months.values())
+    assert distance_cost / total.distance == pytest.approx(total.cost_per_km)
+
+
+def test_consumption_per_fill() -> None:
+    """Test that cars with a tank show the consumption of every fill."""
+    entries = [_fill(1000, 50), _fill(1500, 30), _fill(1800, 24)]
+    history = calculate_history(_vehicle(), entries)
+    expected = [pytest.approx(6), pytest.approx(8)]
+    assert [value for _, value in history.consumption_trend] == expected
+    assert list(history.consumption.values()) == expected
+
+
+def test_consumption_of_electric_cars() -> None:
+    """Test that single charges only count with a level, the chart averages."""
+    entries = [
+        _fill(0, 10),
+        _fill(500, 200),
+        _fill(1000, 20),
+        _fill(1200, 38, level_after=100),
+        _fill(1300, 20, level_after=100),
+    ]
+    history = calculate_history(_vehicle(EnergyType.ELECTRICITY), entries)
+    assert history.consumption == {entries[4].entry_id: pytest.approx(20)}
+    assert [value for _, value in history.consumption_trend] == [
+        pytest.approx(22),
+        pytest.approx(258 / 1200 * 100),
+        pytest.approx(278 / 1300 * 100),
+    ]

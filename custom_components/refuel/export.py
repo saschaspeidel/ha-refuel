@@ -29,7 +29,7 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import RefuelConfigEntry, RefuelCoordinator
+from .coordinator import RefuelCoordinator, async_get_coordinator
 from .refuel_csv import write_csv
 
 SERVICE_EXPORT_LOG = "export_log"
@@ -72,13 +72,6 @@ def create_file_name() -> str:
     return f"{DOMAIN}-{dt_util.now().date().isoformat()}.csv"
 
 
-@callback
-def _async_get_coordinator(hass: HomeAssistant) -> RefuelCoordinator | None:
-    """Return the coordinator if the integration is running."""
-    entries: list[RefuelConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
-    return entries[0].runtime_data if entries else None
-
-
 def _create_csv(
     hass: HomeAssistant, coordinator: RefuelCoordinator, vehicle_ids: Collection[str]
 ) -> str:
@@ -93,7 +86,7 @@ def _create_csv(
 async def _async_export_log(call: ServiceCall) -> ServiceResponse:
     """Return the log of the chosen vehicles, or of all."""
     hass = call.hass
-    if (coordinator := _async_get_coordinator(hass)) is None:
+    if (coordinator := async_get_coordinator(hass)) is None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="not_loaded"
         )
@@ -127,7 +120,7 @@ class ExportView(HomeAssistantView):
     async def get(self, request: web.Request) -> web.Response:
         """Return the file for the vehicles in the query, or for all."""
         hass = request.app[KEY_HASS]
-        if (coordinator := _async_get_coordinator(hass)) is None:
+        if (coordinator := async_get_coordinator(hass)) is None:
             return self.json_message(
                 "Refuel is not loaded", HTTPStatus.SERVICE_UNAVAILABLE
             )

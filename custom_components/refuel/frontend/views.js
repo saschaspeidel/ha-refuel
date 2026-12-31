@@ -1,0 +1,350 @@
+/**
+ * The views of the page. Every function returns the content of one view.
+ *
+ * Author: Sascha Speidel
+ * Created: 2026-12-31
+ */
+
+import { createChartCard } from "./charts.js";
+import {
+  PERIOD_ALL,
+  PERIOD_RECENT,
+  createBuckets,
+  isInBuckets,
+  listYears,
+  sumMonths,
+} from "./data.js";
+import { h, icon, iconButton } from "./dom.js";
+import { fromIsoDate, toIsoDate } from "./format.js";
+
+const TYPE_ICONS = { car_wash: "car-wash", tyre_change: "tire" };
+
+/** List of all vehicles, the archived ones folded in below. */
+export function renderVehicles(context, vehicles) {
+  const { t } = context;
+  const active = vehicles.filter((vehicle) => !vehicle.archived);
+  const archived = vehicles.filter((vehicle) => vehicle.archived);
+  const list = (items) =>
+    h("div", { class: "grid" }, items.map((vehicle) => renderVehicleCard(context, vehicle)));
+  const button = (name, label, onclick) =>
+    h("button", { type: "button", onclick }, icon(name), label);
+  return [
+    !vehicles.length &&
+      h("p", { class: "empty" }, t(context.isAdmin ? "no_vehicles" : "no_vehicles_user")),
+    list(active),
+    archived.length > 0 &&
+      h(
+        "details",
+        {
+          open: context.view.isArchiveOpen || !active.length,
+          ontoggle: (event) => (context.view.isArchiveOpen = event.target.open),
+        },
+        h("summary", {}, t("archive", { count: archived.length })),
+        list(archived),
+      ),
+    h(
+      "div",
+      { class: "actions" },
+      context.isAdmin && button("plus", t("add_vehicle"), () => context.editVehicle()),
+      context.isAdmin && button("import", t("import"), () => context.importFile()),
+      vehicles.length > 0 && button("export", t("export_all"), () => context.exportLog()),
+    ),
+  ];
+}
+
+function renderVehicleCard(context, vehicle) {
+  const { t, format } = context;
+  const { statistics } = vehicle;
+  return h(
+    "div",
+    { class: "card vehicle" },
+    context.link(
+      `/vehicle/${vehicle.vehicle_id}`,
+      {},
+      h("h2", {}, vehicle.name),
+      vehicle.license_plate && h("span", { class: "secondary" }, vehicle.license_plate),
+      h(
+        "span",
+        { class: "facts" },
+        h("span", {}, format.unit(statistics.odometer ?? vehicle.initial_odometer, "km")),
+        h("span", {}, format.unit(statistics.average_consumption, vehicle.consumption_unit, 1)),
+      ),
+    ),
+    iconButton(
+      "plus",
+      `${vehicle.name}: ${t("add_entry")}`,
+      () => context.editEntry(vehicle),
+      { class: "icon-button filled" },
+    ),
+  );
+}
+
+/** Figures of all vehicles together. Litres, kilograms and kWh stay separate. */
+export function renderOverview(context, vehicles) {
+  const { t, format } = context;
+  if (!vehicles.length) {
+    return [h("p", { class: "empty" }, t("no_vehicles"))];
+  }
+  const buckets = createBuckets(vehicles, context.view.period, currentMonth());
+  const total = sumMonths(buckets);
+  const units = [...new Set(vehicles.map((vehicle) => vehicle.quantity_unit))];
+  return [
+    renderPeriodSelect(context, vehicles),
+    renderTiles([
+      [t("vehicles"), format.number(vehicles.length)],
+      [t("energy_cost"), format.money(total.energy_cost)],
+      [t("distance"), format.unit(total.distance, "km")],
+      [t("cost_per_km"), format.money(total.cost_per_km, 3)],
+      ...renderOtherCosts(context, total),
+    ]),
+    units.map((unit) => {
+      const group = vehicles.filter((vehicle) => vehicle.quantity_unit === unit);
+      const sum = sumMonths(createBuckets(group, context.view.period, currentMonth()));
+      return [
+        h("h2", { class: "section" }, unit),
+        renderTiles([
+          [t("quantity"), format.unit(sum.quantity, unit)],
+          [t("average_price"), format.price(divide(sum.energy_cost, sum.quantity), unit)],
+          [t("energy_cost"), format.money(sum.energy_cost)],
+          [t("distance"), format.unit(sum.distance, "km")],
+          [t("cost_per_km"), format.money(sum.cost_per_km, 3)],
+        ]),
+      ];
+    }),
+    renderBucketCharts(context, buckets),
+  ];
+}
+
+/** The log of a vehicle, latest entry first. */
+export function renderEntries(context, vehicle) {
+  const { t, format } = context;
+  const { entries, statistics } = vehicle;
+  if (!entries.length) {
+    return [h("p", { class: "empty" }, t("no_entries"))];
+  }
+  const years = new Map();
+  for (const entry of entries) {
+    const year = entry.date.slice(0, 4);
+    years.set(year, [...(years.get(year) ?? []), entry]);
+  }
+  return [
+    h(
+      "p",
+      { class: "summary" },
+      [
+        entries.length === 1
+          ? t("entry_count_one")
+          : t("entry_count", { count: format.number(entries.length) }),
+        format.money(statistics.energy_cost),
+        statistics.average_consumption !== null &&
+          format.unit(statistics.average_consumption, vehicle.consumption_unit, 1),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+    [...years].map(([year, items]) => [
+      h("h2", { class: "section" }, year),
+      h("div", { class: "card list" }, items.map((entry) => renderEntry(context, vehicle, entry))),
+    ]),
+  ];
+}
+
+function renderEntry(context, vehicle, entry) {
+  const { t, format } = context;
+  const isEnergy = entry.entry_type === "energy";
+  const level = entry.level_after ?? (entry.is_full ? 100 : null);
+  const details = isEnergy
+    ? [
+        format.unit(entry.quantity, vehicle.quantity_unit, 2),
+        entry.unit_price !== null && format.price(entry.unit_price, vehicle.quantity_unit),
+        // Full is the normal case, so only the exceptions are worth a word.
+        level === null ? t("partial") : level < 100 && format.unit(level, "%"),
+      ]
+    : [t(entry.entry_type)];
+  return h(
+    "button",
+    { type: "button", class: "entry", onclick: () => context.editEntry(vehicle, entry) },
+    !isEnergy && icon(TYPE_ICONS[entry.entry_type]),
+    h(
+      "span",
+      { class: "main" },
+      h("span", {}, format.date(entry.date)),
+      h("small", {}, details.filter(Boolean).join(" · ")),
+      entry.comment && h("small", {}, entry.comment),
+    ),
+    h(
+      "span",
+      { class: "side" },
+      h("span", {}, format.money(entry.cost)),
+      entry.odometer !== null && h("small", {}, format.unit(entry.odometer, "km")),
+      entry.consumption !== null &&
+        h("small", {}, format.unit(entry.consumption, vehicle.consumption_unit, 1)),
+    ),
+  );
+}
+
+/** Figures and charts of a vehicle. */
+export function renderEvaluation(context, vehicle) {
+  const { t, format } = context;
+  const { statistics, quantity_unit: unit } = vehicle;
+  if (!vehicle.entries.length) {
+    return [h("p", { class: "empty" }, t("no_entries"))];
+  }
+  const buckets = createBuckets([vehicle], context.view.period, currentMonth());
+  const total = sumMonths(buckets);
+  const isInPeriod = ({ date }) => isInBuckets(date, buckets);
+  const prices = vehicle.entries
+    .filter((entry) => entry.unit_price !== null && isInPeriod(entry))
+    .map((entry) => createTimePoint(context, entry.date, entry.unit_price))
+    .reverse();
+  const trend = vehicle.consumption_trend
+    .filter(isInPeriod)
+    .map(({ date, value }) => createTimePoint(context, date, value));
+  return [
+    h("h2", { class: "section" }, t("whole_log")),
+    renderTiles([
+      [
+        t("consumption_average"),
+        format.unit(statistics.average_consumption, vehicle.consumption_unit, 1),
+      ],
+      [
+        t("consumption_recent"),
+        format.unit(statistics.recent_consumption, vehicle.consumption_unit, 1),
+      ],
+      [
+        t("distance_per_unit", { unit }),
+        format.unit(divide(100, statistics.average_consumption), "km", 1),
+      ],
+      [
+        t("distance_per_unit", { unit: format.currency }),
+        format.unit(divide(1, statistics.cost_per_km), "km", 1),
+      ],
+    ]),
+    renderPeriodSelect(context, [vehicle]),
+    renderTiles([
+      [t("energy_cost"), format.money(total.energy_cost)],
+      [t("distance"), format.unit(total.distance, "km")],
+      [t("quantity"), format.unit(total.quantity, unit)],
+      [t("average_price"), format.price(divide(total.energy_cost, total.quantity), unit)],
+      [t("cost_per_km"), format.money(total.cost_per_km, 3)],
+      ...renderOtherCosts(context, total),
+    ]),
+    renderBucketCharts(context, buckets, [
+      createChartCard(
+        {
+          title: `${t("price")} (${format.currency}/${unit})`,
+          type: "line",
+          points: prices,
+          format: (value) => format.price(value, unit),
+          formatTick: (value, digits) => format.number(value, digits),
+        },
+        t,
+      ),
+      createChartCard(
+        {
+          title: `${t("consumption")} (${vehicle.consumption_unit})`,
+          type: "line",
+          points: trend,
+          format: (value) => format.unit(value, vehicle.consumption_unit, 1),
+          formatTick: (value, digits) => format.number(value, digits),
+          note: vehicle.energy_type === "electricity" && t("electric_note"),
+        },
+        t,
+      ),
+    ]),
+  ];
+}
+
+/** Charts that show one bar per month or year, followed by other charts. */
+function renderBucketCharts(context, buckets, otherCharts = []) {
+  const { t, format } = context;
+  const createChart = (title, key, formatValue) =>
+    createChartCard(
+      {
+        title,
+        type: "bar",
+        points: buckets.map((bucket) => ({
+          label: bucket.isYear ? bucket.key : format.month(bucket.key),
+          tick: bucket.isYear ? bucket.key : format.month(bucket.key, "short"),
+          // Nothing driven or paid is no value, so the table stays short.
+          value: bucket[key] || null,
+        })),
+        format: formatValue,
+        formatTick: (value, digits) => format.number(value, digits),
+      },
+      t,
+    );
+  return h(
+    "div",
+    { class: "grid charts" },
+    createChart(`${t("energy_cost")} (${format.currency})`, "energy_cost", (value) =>
+      format.money(value),
+    ),
+    createChart(`${t("distance")} (km)`, "distance", (value) => format.unit(value, "km")),
+    createChart(`${t("cost_per_km")} (${format.currency})`, "cost_per_km", (value) =>
+      format.money(value, 3),
+    ),
+    otherCharts,
+  );
+}
+
+function renderPeriodSelect(context, vehicles) {
+  const { t, view } = context;
+  const years = listYears(vehicles);
+  if (![PERIOD_RECENT, PERIOD_ALL, ...years].includes(view.period)) {
+    view.period = PERIOD_RECENT;
+  }
+  return h(
+    "label",
+    { class: "period" },
+    h("span", {}, t("period")),
+    h(
+      "select",
+      {
+        onchange: (event) => {
+          view.period = event.target.value;
+          context.render();
+        },
+      },
+      [
+        [PERIOD_RECENT, t("period_recent")],
+        [PERIOD_ALL, t("period_all")],
+        ...years.map((year) => [year, year]),
+      ].map(([value, label]) =>
+        h("option", { value, selected: value === view.period }, label),
+      ),
+    ),
+  );
+}
+
+/** Wash and tyres are no energy costs, so they get their own figures. */
+function renderOtherCosts({ t, format }, sum) {
+  return ["car_wash_cost", "tyre_change_cost"]
+    .filter((key) => sum[key])
+    .map((key) => [t(key), format.money(sum[key])]);
+}
+
+function renderTiles(tiles) {
+  return h(
+    "dl",
+    { class: "card tiles" },
+    tiles.map(([label, value]) => h("div", {}, h("dt", {}, label), h("dd", {}, value))),
+  );
+}
+
+function createTimePoint({ format }, date, value) {
+  return {
+    label: format.date(date),
+    tick: `${format.month(date, "short")} ${date.slice(2, 4)}`,
+    time: fromIsoDate(date).getTime(),
+    value,
+  };
+}
+
+function currentMonth() {
+  return toIsoDate(new Date()).slice(0, 7);
+}
+
+function divide(dividend, divisor) {
+  return divisor ? dividend / divisor : null;
+}
