@@ -171,6 +171,13 @@ export class Formatter {
     return `${this.date(toIsoDate(date))}, ${this.time(date)}`;
   }
 
+  /** Format a date without the year. */
+  day(text) {
+    return new Intl.DateTimeFormat(this.language, { day: "numeric", month: "numeric" }).format(
+      fromIsoDate(text),
+    );
+  }
+
   /** Format the day of the week. */
   weekday(date) {
     return new Intl.DateTimeFormat(this.language, { weekday: "short" }).format(date);
