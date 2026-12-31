@@ -24,7 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import async_require_coordinator
-from .models import ChargeSuggestion
+from .models import Suggestion
 
 SERVICE_SUGGEST_CHARGE = "suggest_charge"
 ATTR_START = "start"
@@ -77,7 +77,7 @@ async def _async_suggest_charge(call: ServiceCall) -> ServiceResponse:
     if "quantity" in values:
         values["is_estimated"] = False
 
-    existing: ChargeSuggestion | None
+    existing: Suggestion | None
     if (suggestion_id := values.pop(ATTR_SUGGESTION_ID, None)) is not None:
         existing = next(
             (
@@ -107,6 +107,6 @@ async def _async_suggest_charge(call: ServiceCall) -> ServiceResponse:
         await coordinator.async_update_suggestion(suggestion)
     else:
         values |= {ATTR_START: start, ATTR_END: end}
-        suggestion = ChargeSuggestion(vehicle_id=vehicle_id, **values)
+        suggestion = Suggestion(vehicle_id=vehicle_id, **values)
         await coordinator.async_add_suggestion(suggestion)
     return {ATTR_SUGGESTION_ID: suggestion.suggestion_id}

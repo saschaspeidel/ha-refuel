@@ -25,6 +25,7 @@ from .coordinator import (
 )
 from .export import async_setup_export
 from .panel import async_register_panel, async_remove_panel, async_setup_panel
+from .refuelling import StationTracker
 from .suggest import async_setup_suggest
 from .websocket import async_setup_websocket
 
@@ -65,6 +66,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RefuelConfigEntry) -> bo
     for vehicle in coordinator.vehicles.values():
         if vehicle.can_charge and vehicle.charging_entity:
             entry.async_on_unload(ChargeTracker(coordinator, vehicle).async_start())
+    if coordinator.stations:
+        entry.async_on_unload(StationTracker(coordinator).async_start())
     return True
 
 

@@ -16,19 +16,20 @@ const ENERGY = "energy";
  * @param {object} context Common tools of the page: root, t, format, callWS.
  * @param {object} vehicle
  * @param {object|null} entry The entry to change, or null for a new one.
- * @param {object|null} suggestion The charge that the new entry confirms.
+ * @param {object|null} suggestion The charge or fill that the new entry confirms.
  */
 export function openEntryDialog(context, vehicle, entry = null, suggestion = null) {
   const { t, format } = context;
   const isElectric = vehicle.energy_type === "electricity";
+  const confirmKey = isElectric ? "confirm_charge" : "confirm_fill";
   const { dialog, form } = openDialog(
     context.root,
-    `${vehicle.name}: ${t(entry ? "edit_entry" : suggestion ? "confirm_charge" : "add_entry")}`,
+    `${vehicle.name}: ${t(entry ? "edit_entry" : suggestion ? confirmKey : "add_entry")}`,
     t,
   );
 
   // What the fields show at first.
-  const initial = entry ?? (suggestion && createEntryValues(suggestion));
+  const initial = entry ?? (suggestion && createEntryValues(suggestion, isElectric));
 
   let entryType = entry?.entry_type ?? ENERGY;
   // Batteries are rarely charged completely, tanks usually are.
@@ -240,7 +241,7 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
     },
   );
   form.append(
-    // A suggestion is always a charge.
+    // A suggestion is always a charge or fill.
     ...(suggestion ? [] : [typeSelect]),
     h("div", { class: "columns" }, date.element, odometer.element),
     numbers,
@@ -269,7 +270,7 @@ export function openEntryDialog(context, vehicle, entry = null, suggestion = nul
 }
 
 /** Return the entry that a suggestion stands for. What is not known stays empty. */
-export function createEntryValues(suggestion) {
+export function createEntryValues(suggestion, isElectric) {
   const { quantity, unit_price: unitPrice } = suggestion;
   return {
     date: toIsoDate(new Date(suggestion.start)),
@@ -277,7 +278,8 @@ export function createEntryValues(suggestion) {
     quantity,
     unit_price: unitPrice,
     cost: quantity === null || unitPrice === null ? null : round(quantity * unitPrice, 2),
-    is_full: suggestion.level_after === 100,
+    // Batteries are rarely charged completely, tanks usually are.
+    is_full: suggestion.level_after === 100 || (!isElectric && suggestion.level_after === null),
     level_after: suggestion.level_after,
     comment: suggestion.comment,
   };

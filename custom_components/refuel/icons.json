@@ -3,6 +3,9 @@
     "event": {
       "charge_suggestion": {
         "default": "mdi:ev-station"
+      },
+      "fill_suggestion": {
+        "default": "mdi:gas-station"
       }
     },
     "sensor": {

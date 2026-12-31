@@ -153,7 +153,7 @@ async def ws_save_entry(
         entry = LogEntry(**values, entry_id=entry_id)
         await coordinator.async_update_entry(entry)
     if (suggestion_id := msg.get("suggestion_id")) is not None:
-        await coordinator.async_delete_suggestion(suggestion_id)
+        await coordinator.async_confirm_suggestion(suggestion_id)
     connection.send_result(msg["id"], {"entry_id": entry.entry_id})
 
 

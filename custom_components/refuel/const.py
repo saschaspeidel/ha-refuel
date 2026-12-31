@@ -13,6 +13,7 @@ LOGGER = logging.getLogger(__package__)
 # Every vehicle is stored as a config subentry of this type.
 SUBENTRY_TYPE_VEHICLE: Final = "vehicle"
 # Every price that applies at a zone is stored as a config subentry of this type.
+SUBENTRY_TYPE_STATION: Final = "station"
 SUBENTRY_TYPE_ZONE_PRICE: Final = "zone_price"
 
 # Keys of the vehicle subentry data.
@@ -31,6 +32,10 @@ CONF_ODOMETER_ENTITY: Final = "odometer_entity"
 
 # Keys of the zone price subentry data.
 CONF_PRICE: Final = "price"
+
+# Keys of the station subentry data. The sensors belong to any other integration.
+CONF_DIESEL_PRICE_ENTITY: Final = "diesel_price_entity"
+CONF_PETROL_PRICE_ENTITY: Final = "petrol_price_entity"
 
 # Sent with the coordinator as argument after every change of the log or a vehicle.
 SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"

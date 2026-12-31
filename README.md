@@ -13,6 +13,7 @@ Everything is stored locally in Home Assistant and is part of its backups.
 - Any number of vehicles with petrol, diesel, LPG, CNG, hydrogen or electricity
 - Import of the German CSV export of the iOS app GasManager
 - Suggestions for charges of electric cars, which you only have to confirm
+- Suggestions for refuelling when you stop at one of your filling stations
 - Export and import of the complete log as CSV
 - Consumption that also works for partial fills, if the level is known
 - German and English
@@ -58,7 +59,7 @@ Add and change vehicles on the Refuel page, or on the page of the integration un
 | Energy type | Decides on the units: L, kg (CNG, hydrogen) or kWh |
 | Tank or battery size | Optional. Needed to use levels other than 100 % |
 | Odometer at the start | Optional. Reading before the first entry. If it is empty, distance and costs per km count from the first entry |
-| Users | Optional. Who drives it. The page lists the vehicle first for these users, everybody can still see and change it |
+| Users | Optional. Who drives it. The page lists the vehicle first for these users, and their location is used for [suggestions](#suggestions-for-refuelling). Everybody can still see and change it |
 | Archived | For sold vehicles. Keeps the log and removes the sensors |
 
 Deleting a vehicle also deletes its log. Export it first if you may need it again.
@@ -128,6 +129,32 @@ Without `suggestion_id` it completes the suggestion whose time overlaps with `st
 `end`, or adds a new one. An automation can also be faster than the car. Its values then
 stay, and Refuel only fills the gaps.
 
+## Suggestions for refuelling
+
+Refuel can suggest an entry when you stop at a filling station. It uses the location of
+your phone, which Home Assistant already knows. Nothing is sent to other services.
+
+1. Create a zone in Home Assistant for each of your filling stations, with a radius of
+   about 100 m. It should not contain your home or your workplace.
+2. Choose **Add filling station** on the page of the integration under **Settings >
+   Devices & services**, and select the zone. If you have sensors with the current
+   prices, for example from Tankerkoenig, select them as well.
+3. Assign the vehicle to its drivers under **Users** in the form of the vehicle. Each
+   driver needs a person in Home Assistant that is linked to the user and has a phone
+   as device tracker.
+
+The suggestion appears after three minutes in the zone and contains the time, the name of
+the station and the price for petrol or diesel. You add quantity and odometer. A stop
+does not prove that you have refuelled, so dismiss the suggestion if you only bought a
+coffee. There is at most one suggestion per vehicle in 30 minutes.
+
+If you have several vehicles, each of them gets a suggestion. Confirm the right one, and
+the others disappear. Vehicles with a combustion engine have the event entity **Fill
+suggestion**, which works like the one [for charges](#automations).
+
+Phones sometimes report late in the background. On iPhones the app needs the permission
+to always use the precise location.
+
 ## Import
 
 Choose **Import** on the Refuel page, or **Configure** on the page of the integration.
@@ -144,8 +171,8 @@ Choose **Import** on the Refuel page, or **Configure** on the page of the integr
 
 Use the export button of a vehicle, or **Export all** in the list of vehicles.
 The file contains all entries and vehicle details, and Refuel imports it again without
-loss. Pictures, users, linked entities, prices at zones and open suggestions are not part
-of it.
+loss. Pictures, users, linked entities, prices at zones, filling stations and open
+suggestions are not part of it.
 
 For automations there is the action `refuel.export_log`. It returns `file_name`
 and `content`. Without `device_id` it exports all vehicles.

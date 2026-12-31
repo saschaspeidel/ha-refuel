@@ -141,9 +141,12 @@ test("a suggestion fills in what is known", () => {
     level_after: 100,
     comment: null,
   };
-  const values = createEntryValues(suggestion);
+  const values = createEntryValues(suggestion, true);
   assert.equal(values.date, "2026-05-01");
   assert.equal(values.cost, 3.99);
   assert.ok(values.is_full);
-  assert.equal(createEntryValues({ ...suggestion, unit_price: null }).cost, null);
+  assert.equal(createEntryValues({ ...suggestion, unit_price: null }, true).cost, null);
+  const unknown = { ...suggestion, level_after: null };
+  assert.ok(!createEntryValues(unknown, true).is_full);
+  assert.ok(createEntryValues(unknown, false).is_full);
 });

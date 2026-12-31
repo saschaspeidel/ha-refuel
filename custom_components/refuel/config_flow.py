@@ -57,6 +57,7 @@ from .const import (
     CONF_ARCHIVED,
     CONF_CAPACITY,
     CONF_CHARGING_ENTITY,
+    CONF_DIESEL_PRICE_ENTITY,
     CONF_ENERGY_TYPE,
     CONF_IMPORT_NAME,
     CONF_INITIAL_ODOMETER,
@@ -64,9 +65,11 @@ from .const import (
     CONF_LICENSE_PLATE,
     CONF_LOCATION_ENTITY,
     CONF_ODOMETER_ENTITY,
+    CONF_PETROL_PRICE_ENTITY,
     CONF_PRICE,
     CONF_USERS,
     DOMAIN,
+    SUBENTRY_TYPE_STATION,
     SUBENTRY_TYPE_VEHICLE,
     SUBENTRY_TYPE_ZONE_PRICE,
 )
@@ -187,6 +190,13 @@ ZONE_PRICE_SCHEMA = probatio.Schema(
         ),
     }
 )
+STATION_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_ZONE): _entity_selector("zone"),
+        probatio.Optional(CONF_PETROL_PRICE_ENTITY): _entity_selector(Platform.SENSOR),
+        probatio.Optional(CONF_DIESEL_PRICE_ENTITY): _entity_selector(Platform.SENSOR),
+    }
+)
 
 
 def _clean_vehicle_input(
@@ -253,6 +263,7 @@ class RefuelConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return the supported subentries."""
         return {
             SUBENTRY_TYPE_VEHICLE: VehicleSubentryFlow,
+            SUBENTRY_TYPE_STATION: StationSubentryFlow,
             SUBENTRY_TYPE_ZONE_PRICE: ZonePriceSubentryFlow,
         }
 
@@ -387,26 +398,30 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
         return self.async_create_entry(title=title, data=self._data)
 
 
-class ZonePriceSubentryFlow(ConfigSubentryFlow):
-    """Add or change the price at a zone."""
+class ZoneSubentryFlow(ConfigSubentryFlow):
+    """Add or change what is known about a zone."""
+
+    _schema: probatio.Schema
+    # The error if the zone is taken.
+    _error: str
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Add a price."""
+        """Add a zone."""
         return self._async_handle_step("user", user_input)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Change a price."""
+        """Change a zone."""
         return self._async_handle_step("reconfigure", user_input)
 
     @callback
     def _async_handle_step(
         self, step_id: str, user_input: dict[str, Any] | None
     ) -> SubentryFlowResult:
-        """Show the form or save it. There can be one price per zone."""
+        """Show the form or save it. A zone can only be used once."""
         subentry = (
             self._get_reconfigure_subentry() if step_id == "reconfigure" else None
         )
@@ -414,12 +429,12 @@ class ZonePriceSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             zone = user_input[CONF_ZONE]
             if any(
-                other.subentry_type == SUBENTRY_TYPE_ZONE_PRICE
+                other.subentry_type == self._subentry_type
                 and other.data[CONF_ZONE] == zone
                 and other is not subentry
                 for other in self._get_entry().subentries.values()
             ):
-                errors[CONF_ZONE] = "zone_has_price"
+                errors[CONF_ZONE] = self._error
             else:
                 state = self.hass.states.get(zone)
                 title = (
@@ -433,11 +448,25 @@ class ZonePriceSubentryFlow(ConfigSubentryFlow):
         return self.async_show_form(
             step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(
-                ZONE_PRICE_SCHEMA, user_input or (subentry.data if subentry else None)
+                self._schema, user_input or (subentry.data if subentry else None)
             ),
             errors=errors,
             description_placeholders={"currency": self.hass.config.currency},
         )
+
+
+class ZonePriceSubentryFlow(ZoneSubentryFlow):
+    """Add or change the price at a zone."""
+
+    _schema = ZONE_PRICE_SCHEMA
+    _error = "zone_has_price"
+
+
+class StationSubentryFlow(ZoneSubentryFlow):
+    """Add or change a filling station."""
+
+    _schema = STATION_SCHEMA
+    _error = "zone_has_station"
 
 
 class RefuelOptionsFlow(OptionsFlow):
