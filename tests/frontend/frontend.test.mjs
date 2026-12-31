@@ -24,6 +24,7 @@ import {
   createLowestPrices,
   findCheapHour,
 } from "../../custom_components/refuel/frontend/prices.js";
+import { describePlan } from "../../custom_components/refuel/frontend/mileage.js";
 import {
   createAssignment,
   groupByPrice,
@@ -418,4 +419,12 @@ test("urgent reminders come first", () => {
     sorted.map(({ name }) => name),
     ["due", "soon", "later", "near", "far"],
   );
+});
+
+test("the plan is described in whole kilometres", () => {
+  const format = new Formatter({ language: "de", number_format: "language" }, "EUR");
+  const context = { t: createTranslate("de"), format };
+  assert.equal(describePlan(context, 1234.4), "1.234 km über Plan");
+  assert.equal(describePlan(context, -300), "300 km unter Plan");
+  assert.equal(describePlan(context, -0.4), "Im Plan");
 });

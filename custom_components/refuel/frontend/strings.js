@@ -181,6 +181,19 @@ const en = {
   completed: "Done",
   completed_confirm: "Really done?",
   invalid_whole: "Enter a whole number that is large enough.",
+  mileage_limit: "Mileage limit",
+  mileage_unknown: "There is no odometer reading since the start of the contract yet.",
+  mileage_on_plan: "On plan",
+  mileage_over: "{value} over plan",
+  mileage_under: "{value} below plan",
+  mileage_state: "As of {date}",
+  mileage_driven: "Driven",
+  mileage_planned: "Planned until then",
+  mileage_forecast: "Forecast for {date}",
+  mileage_allowed: "Allowed",
+  mileage_monthly: "Left per month",
+  mileage_forecast_over: "If you go on like this, you will drive {value} too much.",
+  mileage_forecast_under: "If you go on like this, {value} will be left.",
 };
 
 const de = {
@@ -361,6 +374,19 @@ const de = {
   completed: "Erledigt",
   completed_confirm: "Wirklich erledigt?",
   invalid_whole: "Gib eine ganze Zahl ein, die groß genug ist.",
+  mileage_limit: "Kilometerlimit",
+  mileage_unknown: "Seit Vertragsbeginn gibt es noch keinen Kilometerstand.",
+  mileage_on_plan: "Im Plan",
+  mileage_over: "{value} über Plan",
+  mileage_under: "{value} unter Plan",
+  mileage_state: "Stand {date}",
+  mileage_driven: "Gefahren",
+  mileage_planned: "Geplant bis dahin",
+  mileage_forecast: "Prognose zum {date}",
+  mileage_allowed: "Erlaubt",
+  mileage_monthly: "Noch pro Monat",
+  mileage_forecast_over: "Wenn du so weiterfährst, sind es am Ende {value} zu viel.",
+  mileage_forecast_under: "Wenn du so weiterfährst, bleiben am Ende {value} übrig.",
 };
 
 export const TRANSLATIONS = { en, de };

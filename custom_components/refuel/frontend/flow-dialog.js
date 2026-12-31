@@ -250,6 +250,10 @@ class FlowDialog {
       const input = h("input", { type: "checkbox", class: "switch", checked: value });
       return { element: input, read: () => input.checked };
     }
+    if (type === "date") {
+      const input = h("input", { type: "date", value });
+      return { element: input, read: () => input.value };
+    }
     if (type === "number") {
       const input = numberInput(format.input(value));
       return {

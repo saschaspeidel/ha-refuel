@@ -17,6 +17,7 @@ import {
 } from "./data.js";
 import { h, icon, iconButton } from "./dom.js";
 import { fromIsoDate, toIsoDate } from "./format.js";
+import { renderMileage } from "./mileage.js";
 import { renderDueReminders } from "./reminders.js";
 
 const TYPE_ICONS = { car_wash: "car-wash", tyre_change: "tire" };
@@ -255,8 +256,9 @@ function renderEntry(context, vehicle, entry) {
 export function renderEvaluation(context, vehicle) {
   const { t, format } = context;
   const { statistics, quantity_unit: unit } = vehicle;
+  const mileage = renderMileage(context, vehicle);
   if (!vehicle.entries.length) {
-    return [h("p", { class: "empty" }, t("no_entries"))];
+    return [mileage, h("p", { class: "empty" }, t("no_entries"))];
   }
   const buckets = createBuckets([vehicle], context.view.period, currentMonth());
   const total = sumMonths(buckets);
@@ -269,6 +271,7 @@ export function renderEvaluation(context, vehicle) {
     .filter(isInPeriod)
     .map(({ date, value }) => createTimePoint(context, date, value));
   return [
+    mileage,
     h("h2", { class: "section" }, t("whole_log")),
     renderTiles([
       [

@@ -27,6 +27,10 @@ from .const import (
     CONF_INITIAL_ODOMETER,
     CONF_LEVEL_ENTITY,
     CONF_LICENSE_PLATE,
+    CONF_LIMIT_DISTANCE,
+    CONF_LIMIT_END,
+    CONF_LIMIT_ODOMETER,
+    CONF_LIMIT_START,
     CONF_LOCATION_ENTITY,
     CONF_ODOMETER_ENTITY,
     CONF_PETROL_PRICE_ENTITY,
@@ -62,6 +66,30 @@ class ReminderStatus(StrEnum):
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
+class MileageLimit:
+    """The distance that a contract, for example a lease, allows."""
+
+    start: dt.date
+    end: dt.date
+    # Odometer reading at the start of the contract.
+    odometer: float
+    # Kilometres for the whole contract.
+    distance: float
+
+    @classmethod
+    def from_data(cls, data: Mapping[str, Any]) -> Self | None:
+        """Create the limit from the data of a vehicle, if it has one."""
+        if CONF_LIMIT_DISTANCE not in data:
+            return None
+        return cls(
+            start=dt.date.fromisoformat(data[CONF_LIMIT_START]),
+            end=dt.date.fromisoformat(data[CONF_LIMIT_END]),
+            odometer=data[CONF_LIMIT_ODOMETER],
+            distance=data[CONF_LIMIT_DISTANCE],
+        )
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
 class Vehicle:
     """A vehicle, as configured in its config subentry."""
 
@@ -84,6 +112,7 @@ class Vehicle:
     level_entity: str | None = None
     odometer_entity: str | None = None
     location_entity: str | None = None
+    mileage_limit: MileageLimit | None = None
 
     @property
     def can_charge(self) -> bool:
@@ -113,6 +142,7 @@ class Vehicle:
             level_entity=data.get(CONF_LEVEL_ENTITY),
             odometer_entity=data.get(CONF_ODOMETER_ENTITY),
             location_entity=data.get(CONF_LOCATION_ENTITY),
+            mileage_limit=MileageLimit.from_data(data),
         )
 
 

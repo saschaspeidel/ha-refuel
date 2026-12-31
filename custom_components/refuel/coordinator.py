@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, override
 
 from homeassistant.config_entries import ConfigEntry
@@ -20,6 +20,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_PRICE,
@@ -194,10 +195,13 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         return vehicle_id
 
     @callback
-    def async_get_odometer(self, vehicle_id: str) -> float | None:
-        """Return the highest known odometer reading, from the log or the car."""
+    def async_get_reading(self, vehicle_id: str) -> tuple[float, date] | None:
+        """Return the highest known odometer reading and its latest day.
+
+        It comes from the log, or from the car if that is linked.
+        """
         readings = [
-            entry.odometer
+            (entry.odometer, entry.date)
             for entry in self.entries
             if entry.vehicle_id == vehicle_id and entry.odometer is not None
         ]
@@ -205,10 +209,16 @@ class RefuelCoordinator(DataUpdateCoordinator[dict[str, VehicleStatistics]]):
         if (
             entity_id is not None
             and (state := self.hass.states.get(entity_id)) is not None
-            and (reading := parse_number(state)) is not None
+            and (odometer := parse_number(state)) is not None
         ):
-            readings.append(reading)
+            readings.append((odometer, dt_util.now().date()))
         return max(readings, default=None)
+
+    @callback
+    def async_get_odometer(self, vehicle_id: str) -> float | None:
+        """Return the highest known odometer reading."""
+        reading = self.async_get_reading(vehicle_id)
+        return reading[0] if reading else None
 
     def without_known(self, candidates: Iterable[LogEntry]) -> list[LogEntry]:
         """Return the candidates that are not in the log yet.

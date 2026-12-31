@@ -34,7 +34,8 @@
             "capacity": "Tank- oder Akkugröße",
             "archived": "Archiviert",
             "initial_odometer": "Kilometerstand zu Beginn",
-            "users": "Benutzer"
+            "users": "Benutzer",
+            "has_mileage_limit": "Kilometerlimit"
           },
           "data_description": {
             "name": "Steht auf der Refuel-Seite und ist der Name des Geräts.",
@@ -43,7 +44,8 @@
             "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
-            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Wird es betankt, schlägt Refuel einen Eintrag vor, wenn sie an einer deiner Tankstellen halten. Sehen und ändern können es weiterhin alle."
+            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Wird es betankt, schlägt Refuel einen Eintrag vor, wenn sie an einer deiner Tankstellen halten. Sehen und ändern können es weiterhin alle.",
+            "has_mileage_limit": "Für Leasingautos. Danach gibst du Laufzeit und Kilometer ein und siehst in der Auswertung, ob du im Plan liegst."
           }
         },
         "reconfigure": {
@@ -55,7 +57,8 @@
             "capacity": "Tank- oder Akkugröße",
             "archived": "Archiviert",
             "initial_odometer": "Kilometerstand zu Beginn",
-            "users": "Benutzer"
+            "users": "Benutzer",
+            "has_mileage_limit": "Kilometerlimit"
           },
           "data_description": {
             "name": "Steht auf der Refuel-Seite und ist der Name des Geräts.",
@@ -64,7 +67,8 @@
             "capacity": "Liter, Kilogramm bei Erdgas und Wasserstoff oder nutzbare kWh. Damit lässt sich der Verbrauch auch berechnen, wenn nicht vollgetankt oder vollgeladen wurde.",
             "archived": "Für verkaufte Fahrzeuge. Die Einträge bleiben erhalten, die Sensoren werden entfernt.",
             "initial_odometer": "Stand vor dem ersten Eintrag. Leer lassen, um ab dem ersten Eintrag zu zählen.",
-            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Wird es betankt, schlägt Refuel einen Eintrag vor, wenn sie an einer deiner Tankstellen halten. Sehen und ändern können es weiterhin alle."
+            "users": "Wer damit fährt. Bei diesen Benutzern steht das Fahrzeug auf der Refuel-Seite oben. Wird es betankt, schlägt Refuel einen Eintrag vor, wenn sie an einer deiner Tankstellen halten. Sehen und ändern können es weiterhin alle.",
+            "has_mileage_limit": "Für Leasingautos. Danach gibst du Laufzeit und Kilometer ein und siehst in der Auswertung, ob du im Plan liegst."
           }
         },
         "charging": {
@@ -82,11 +86,28 @@
             "odometer_entity": "Der Stand während der Ladung. Er trennt auch zwei Ladungen, wenn das Auto verspätet meldet.",
             "location_entity": "Trägt den Preis ein, der für eine Zone hinterlegt ist."
           }
+        },
+        "mileage_limit": {
+          "title": "Kilometerlimit",
+          "description": "Die Angaben stehen im Leasingvertrag.",
+          "data": {
+            "limit_start": "Vertragsbeginn",
+            "limit_end": "Vertragsende",
+            "limit_odometer": "Kilometerstand bei Vertragsbeginn",
+            "limit_distance": "Kilometer für die ganze Laufzeit"
+          },
+          "data_description": {
+            "limit_start": "Tag der Übernahme.",
+            "limit_end": "Tag der Rückgabe.",
+            "limit_odometer": "Bei einem Neuwagen meist 0.",
+            "limit_distance": "Zum Beispiel 30.000 km bei 10.000 km im Jahr und drei Jahren Laufzeit."
+          }
         }
       },
       "error": {
         "name_required": "Gib einen Namen ein.",
-        "energy_type_required": "Wähle eine Antriebsart aus."
+        "energy_type_required": "Wähle eine Antriebsart aus.",
+        "end_before_start": "Das Ende muss nach dem Beginn liegen."
       }
     },
     "zone_price": {
